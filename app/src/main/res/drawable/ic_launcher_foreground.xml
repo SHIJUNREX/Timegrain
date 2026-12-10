@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 表盘 -->
+    <path
+        android:strokeColor="#9B8AF0"
+        android:strokeWidth="7"
+        android:pathData="M54,28 A26,26 0 1,1 53.9,28" />
+
+    <!-- 分针（指向 12 点） -->
+    <path
+        android:strokeColor="#9B8AF0"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M54,54 L54,38" />
+
+    <!-- 时针（指向 4 点） -->
+    <path
+        android:strokeColor="#9B8AF0"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M54,54 L64,60" />
+
+    <!-- 中心点 -->
+    <path
+        android:fillColor="#9B8AF0"
+        android:pathData="M50,54 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z" />
+</vector>

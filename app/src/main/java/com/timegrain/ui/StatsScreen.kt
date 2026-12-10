@@ -1,0 +1,415 @@
+package com.timegrain.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.timegrain.data.Category
+import com.timegrain.data.Session
+import com.timegrain.data.TimeRepository
+import com.timegrain.data.TimeUtils
+import com.timegrain.ui.components.AmbientGlow
+import com.timegrain.ui.components.GlassCard
+import com.timegrain.ui.components.SectionTitle
+import com.timegrain.ui.theme.Ink
+import java.util.Calendar
+
+@Composable
+fun StatsScreen() {
+    val context = LocalContext.current
+    val repo = remember { TimeRepository(context) }
+
+    var today by remember { mutableLongStateOf(0L) }
+    var week by remember { mutableLongStateOf(0L) }
+    var month by remember { mutableLongStateOf(0L) }
+    var yearTotal by remember { mutableLongStateOf(0L) }
+    var heat by remember { mutableStateOf<Map<Int, Long>>(emptyMap()) }
+    var monthHeat by remember { mutableStateOf<Map<Int, Long>>(emptyMap()) }
+    var categories by remember { mutableStateOf<List<Category>>(emptyList()) }
+    var byCat by remember { mutableStateOf<Map<Long, Long>>(emptyMap()) }
+    var totalAll by remember { mutableLongStateOf(0L) }
+    var todaySessions by remember { mutableStateOf<List<Session>>(emptyList()) }
+    val monthLabel = remember {
+        val c = java.util.Calendar.getInstance()
+        "${c.get(java.util.Calendar.YEAR)} 年 ${c.get(java.util.Calendar.MONTH) + 1} 月"
+    }
+
+    LaunchedEffect(Unit) {
+        today = repo.todayTotal()
+        week = repo.weekTotal()
+        month = repo.monthTotal()
+        heat = repo.yearHeat()
+        yearTotal = heat.values.sum()
+        monthHeat = repo.monthHeat()
+        categories = repo.categories()
+        todaySessions = repo.todaySessions()
+        byCat = todaySessions.groupBy { it.categoryId }
+            .mapValues { e -> e.value.sumOf { it.durationMillis } }
+        totalAll = repo.totalAllTime()
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        AmbientGlow()
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp)
+        ) {
+            Spacer(Modifier.height(14.dp))
+            Text("统计", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Ink.Text)
+            Text("你的努力，看得见", fontSize = 12.sp, color = Ink.TextSub)
+            Spacer(Modifier.height(18.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatBox("今天", today, Modifier.weight(1f))
+                StatBox("本周", week, Modifier.weight(1f))
+                StatBox("本月", month, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("今年累计", fontSize = 12.sp, color = Ink.TextSub)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            TimeUtils.formatDuration(yearTotal),
+                            fontSize = 22.sp,
+                            color = Ink.Text,
+                            fontWeight = FontWeight.Light
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("历史总计", fontSize = 12.sp, color = Ink.TextSub)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            TimeUtils.formatDuration(totalAll),
+                            fontSize = 14.sp,
+                            color = Ink.Cyan
+                        )
+                    }
+                }
+                val milestone = milestoneOf(totalAll)
+                if (milestone.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(milestone, fontSize = 11.sp, color = Ink.TextDim)
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            GlassCard(Modifier.fillMaxWidth()) {
+                SectionTitle(monthLabel, "按天看")
+                Spacer(Modifier.height(12.dp))
+                MonthCalendar(monthHeat)
+            }
+
+            Spacer(Modifier.height(12.dp))
+            GlassCard(Modifier.fillMaxWidth()) {
+                SectionTitle("今天的时间轴", "0 点 → 24 点")
+                Spacer(Modifier.height(12.dp))
+                DayTimeline(todaySessions, categories)
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Text("0", fontSize = 9.sp, color = Ink.TextDim)
+                    Spacer(Modifier.weight(1f))
+                    Text("6", fontSize = 9.sp, color = Ink.TextDim)
+                    Spacer(Modifier.weight(1f))
+                    Text("12", fontSize = 9.sp, color = Ink.TextDim)
+                    Spacer(Modifier.weight(1f))
+                    Text("18", fontSize = 9.sp, color = Ink.TextDim)
+                    Spacer(Modifier.weight(1f))
+                    Text("24", fontSize = 9.sp, color = Ink.TextDim)
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            GlassCard(Modifier.fillMaxWidth()) {
+                SectionTitle("今年热力图", "每天一格")
+                Spacer(Modifier.height(12.dp))
+                YearHeatmap(heat)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Text("少", fontSize = 9.sp, color = Ink.TextDim)
+                    Spacer(Modifier.width(4.dp))
+                    listOf(0.2f, 0.4f, 0.6f, 0.85f, 1f).forEach { a ->
+                        Box(
+                            Modifier
+                                .padding(horizontal = 1.dp)
+                                .size(9.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Ink.Cyan.copy(alpha = a))
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Text("多", fontSize = 9.sp, color = Ink.TextDim)
+                }
+            }
+
+            if (byCat.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                GlassCard(Modifier.fillMaxWidth()) {
+                    SectionTitle("今天的时间花在哪", "按分类")
+                    Spacer(Modifier.height(12.dp))
+                    val total = byCat.values.sum().coerceAtLeast(1L)
+                    categories.forEach { cat ->
+                        val v = byCat[cat.id] ?: 0L
+                        if (v <= 0L) return@forEach
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(parseColor(cat.colorHex))
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(cat.name, fontSize = 13.sp, color = Ink.Text, modifier = Modifier.weight(1f))
+                            Text(
+                                TimeUtils.formatDuration(v),
+                                fontSize = 13.sp,
+                                color = Ink.TextSub
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Ink.CardHi)
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth((v.toFloat() / total).coerceIn(0.02f, 1f))
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(parseColor(cat.colorHex))
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun StatBox(label: String, millis: Long, modifier: Modifier = Modifier) {
+    GlassCard(modifier) {
+        Column {
+            Text(label, fontSize = 11.sp, color = Ink.TextSub)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                TimeUtils.formatDuration(millis),
+                fontSize = 15.sp,
+                color = Ink.Text,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
+@Composable
+private fun YearHeatmap(heat: Map<Int, Long>) {
+    val todayDoy = TimeUtils.todayOfYear()
+    val maxV = (heat.values.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    // Canvas 的绘制作用域里不能读主题，提前取出来
+    val cyan = Ink.Cyan
+    val firstWeekday = remember {
+        val cal = Calendar.getInstance().apply { set(Calendar.DAY_OF_YEAR, 1) }
+        (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7
+    }
+    // 高度跟着格子走，避免卡片下方留一大片空白
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cell = maxWidth / 53f
+        Canvas(
+            Modifier
+                .fillMaxWidth()
+                .height(cell * 7f)
+        ) {
+            val cols = 53
+            val rows = 7
+            val c = size.width / cols
+            // 间距加大 + 圆角，和 GitHub 的紧密小方块区分开
+            val gap = c * 0.30f
+            val cell = c - gap
+            for (row in 0 until rows) {
+                for (col in 0 until cols) {
+                    val doy = col * 7 + row - firstWeekday + 1
+                    if (doy < 1 || doy > todayDoy) continue
+                    val v = heat[doy] ?: 0L
+                    val alpha = if (v <= 0L) 0.10f else (0.25f + 0.75f * (v.toFloat() / maxV))
+                    drawRoundRect(
+                        color = cyan.copy(alpha = alpha),
+                        topLeft = Offset(col * c, row * c),
+                        size = Size(cell, cell),
+                        cornerRadius = CornerRadius(cell * 0.32f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayTimeline(sessions: List<Session>, categories: List<Category>) {
+    val bg = Ink.CardHi
+    val fallback = Ink.Cyan
+    val palette = remember(categories) { categories.associate { it.id to parseColor(it.colorHex) } }
+    val dayStart = remember { TimeUtils.startOfDay() }
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(26.dp)
+    ) {
+        val w = size.width
+        val h = size.height
+        drawRoundRect(color = bg, size = Size(w, h), cornerRadius = CornerRadius(h / 2))
+        sessions.forEach { s ->
+            val startFrac = ((s.startMillis - dayStart).coerceIn(0L, 86_400_000L)).toFloat() / 86_400_000f
+            val durFrac = (s.durationMillis.toFloat() / 86_400_000f).coerceAtLeast(0.002f)
+            val x = startFrac * w
+            val bw = (durFrac * w).coerceAtLeast(3f).coerceAtMost(w - x)
+            if (bw > 0f) {
+                drawRoundRect(
+                    color = palette[s.categoryId] ?: fallback,
+                    topLeft = Offset(x, 0f),
+                    size = Size(bw, h),
+                    cornerRadius = CornerRadius(2f)
+                )
+            }
+        }
+    }
+}
+
+/** 把累计时长翻译成有意义的说法 */
+fun milestoneOf(millis: Long): String {
+    val hours = millis / 3_600_000L
+    return when {
+        hours >= 500 -> "500 小时 ≈ 入门两个领域"
+        hours >= 100 -> "100 小时 ≈ 入门一个领域"
+        hours >= 50 -> "50 小时 ≈ 一门课的基础"
+        hours >= 10 -> "10 小时 ≈ 读完一本薄书"
+        hours >= 1 -> "已经开始了，继续保持"
+        else -> ""
+    }
+}
+
+
+@Composable
+private fun MonthCalendar(heat: Map<Int, Long>) {
+    val firstWeekday = remember {
+        val c = java.util.Calendar.getInstance()
+        c.set(java.util.Calendar.DAY_OF_MONTH, 1)
+        (c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
+    }
+    val cal = remember { java.util.Calendar.getInstance() }
+    val daysInMonth = remember { cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH) }
+    val today = remember { cal.get(java.util.Calendar.DAY_OF_MONTH) }
+    val maxV = (heat.values.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    val base = Ink.Cyan
+    val empty = Ink.CardHi
+
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            listOf("一", "二", "三", "四", "五", "六", "日").forEach { w ->
+                Text(
+                    w,
+                    color = Ink.TextDim,
+                    fontSize = 10.sp,
+                    modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        var day = 1
+        for (week in 0 until 6) {
+            if (day > daysInMonth) break
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (dow in 0 until 7) {
+                    Box(Modifier.weight(1f).aspectRatio(1f)) {
+                        when {
+                            week == 0 && dow < firstWeekday -> Unit
+                            day > daysInMonth -> Unit
+                            else -> {
+                                val v = heat[day] ?: 0L
+                                val alpha = if (v <= 0L) 0f else (0.28f + 0.72f * (v.toFloat() / maxV))
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (v > 0L) base.copy(alpha = alpha) else empty.copy(alpha = 0.45f))
+                                )
+                                Column(
+                                    Modifier.align(Alignment.Center),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        "$day",
+                                        color = if (v > 0L) Color(0xFF1E1E2E) else Ink.TextDim,
+                                        fontSize = 11.sp
+                                    )
+                                    if (v > 0L) {
+                                        Text(
+                                            "${v / 60_000L} 分",
+                                            color = Color(0xFF1E1E2E).copy(alpha = 0.75f),
+                                            fontSize = 7.sp
+                                        )
+                                    }
+                                }
+                                if (day == today) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .border(1.5.dp, Ink.Cyan, RoundedCornerShape(8.dp))
+                                    )
+                                }
+                                day++
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+    }
+}
