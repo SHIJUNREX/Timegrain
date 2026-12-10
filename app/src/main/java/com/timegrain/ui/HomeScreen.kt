@@ -3,6 +3,7 @@ package com.timegrain.ui
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,6 +66,7 @@ fun HomeScreen() {
     var todayTotal by remember { mutableLongStateOf(0L) }
     var streak by remember { mutableIntStateOf(0) }
     var goalMinutes by remember { mutableIntStateOf(Prefs.dailyGoal(context)) }
+    var reward by remember { mutableStateOf<Long?>(null) }
     var selectedCat by remember { mutableLongStateOf(0L) }
     var mode by remember { mutableIntStateOf(TimerMode.NORMAL) }
 
@@ -98,10 +101,14 @@ fun HomeScreen() {
         running = null
         TimerState.stop(context)
         TimerService.stop(context)
+        val spent = (end - snap.startMillis).coerceAtLeast(0L)
+        reward = spent
         scope.launch {
             repo.addSession(snap.categoryId, snap.startMillis, end, snap.mode)
             todayTotal = repo.todayTotal()
             streak = repo.streak()
+            kotlinx.coroutines.delay(2400)
+            reward = null
         }
     }
 
@@ -309,6 +316,59 @@ fun HomeScreen() {
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
+
+        reward?.let { SpendReward(it) }
+    }
+}
+
+/** 结束计时后弹一下，给点完成感 */
+@Composable
+private fun SpendReward(millis: Long) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val scale by animateFloatAsState(
+        targetValue = if (shown) 1f else 0.6f,
+        animationSpec = spring(dampingRatio = 0.38f, stiffness = Spring.StiffnessMediumLow),
+        label = "rewardScale"
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "rewardAlpha"
+    )
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.35f * alpha)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            Modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    this.alpha = alpha
+                }
+                .clip(RoundedCornerShape(24.dp))
+                .background(Ink.Card.copy(alpha = 0.96f))
+                .padding(horizontal = 34.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("收工", fontSize = 12.sp, color = Ink.TextSub)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                TimeUtils.formatDuration(millis),
+                fontSize = 28.sp,
+                color = Ink.Cyan,
+                fontWeight = FontWeight.Light
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (millis >= 25 * 60_000L) "这一段时间，没白花" else "记下来了",
+                fontSize = 11.sp,
+                color = Ink.TextDim
+            )
         }
     }
 }

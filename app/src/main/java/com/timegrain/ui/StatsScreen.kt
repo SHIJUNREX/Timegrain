@@ -257,7 +257,7 @@ private fun YearHeatmap(heat: Map<Int, Long>) {
         val cal = Calendar.getInstance().apply { set(Calendar.DAY_OF_YEAR, 1) }
         (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7
     }
-    // 高度跟着格子走，避免卡片下方留一大片空白
+    // 高度跟着格子走，别在卡片下面留一大块空白
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cell = maxWidth / 53f
         Canvas(

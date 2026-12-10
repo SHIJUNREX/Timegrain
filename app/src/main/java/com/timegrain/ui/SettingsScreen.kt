@@ -1,5 +1,8 @@
 package com.timegrain.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.timegrain.data.Category
+import com.timegrain.data.CrashLogger
 import com.timegrain.data.Prefs
 import com.timegrain.data.TimeRepository
 import com.timegrain.data.TimerMode
@@ -59,10 +63,13 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
     var categories by remember { mutableStateOf<List<Category>>(emptyList()) }
     var newName by remember { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
+    var crashCount by remember { mutableIntStateOf(0) }
+    var copied by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
 
     LaunchedEffect(reloadKey) {
         categories = repo.categories()
+        crashCount = CrashLogger.count(context)
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -210,6 +217,51 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                                 .padding(horizontal = 16.dp, vertical = 10.dp)
                         ) {
                             Text("添加", color = Color(0xFF1E1E2E), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            GlassCard(Modifier.fillMaxWidth()) {
+                SectionTitle("崩溃记录", if (crashCount > 0) "$crashCount 条" else null)
+                Spacer(Modifier.height(8.dp))
+                if (crashCount == 0) {
+                    Text("没有崩溃记录，挺好。", fontSize = 12.sp, color = Ink.TextSub)
+                } else {
+                    Text("有崩溃记录。复制下来发给开发者，修得快。", fontSize = 11.sp, color = Ink.TextSub)
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BouncyClickable(onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("TimeGrain crashes", CrashLogger.readAll(context)))
+                            copied = true
+                            scope.launch {
+                                kotlinx.coroutines.delay(1500)
+                                copied = false
+                            }
+                        }) {
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Ink.Cyan)
+                                    .padding(horizontal = 16.dp, vertical = 9.dp)
+                            ) {
+                                Text(if (copied) "已复制" else "复制全部", color = Color(0xFF1E1E2E), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        BouncyClickable(onClick = {
+                            CrashLogger.clear(context)
+                            crashCount = 0
+                        }) {
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Ink.CardHi)
+                                    .padding(horizontal = 16.dp, vertical = 9.dp)
+                            ) {
+                                Text("清空", color = Ink.TextSub, fontSize = 12.sp)
+                            }
                         }
                     }
                 }

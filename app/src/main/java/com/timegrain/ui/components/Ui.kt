@@ -120,7 +120,7 @@ fun GlassCard(
     val isDark = palette.isDark
     val cardColor = palette.card.copy(alpha = if (isDark) 0.88f else 0.94f)
     val edgeLight = palette.text.copy(alpha = if (isDark) 0.16f else 0.30f)
-    // 浅色的边框用淡蓝灰，避免深色描边显得脏
+    // 浅色的边框用淡蓝灰，深色描边会显脏
     val borderBase = if (isDark) edgeLight else Color(0xFFDCE1EC)
     val noiseAlpha = if (isDark) 0.024f else 0.003f
     val elevation = if (isDark) 22.dp else 8.dp
@@ -332,7 +332,7 @@ fun HourBars(minutes: IntArray, modifier: Modifier = Modifier, height: Dp = 46.d
                 size = Size(barW, size.height),
                 cornerRadius = radius
             )
-            // 没有使用的小时保持空柱，不画彩色条，避免"全时段都在用"的错觉
+            // 没有使用的小时保持空柱，不画彩色条（不然看着像全时段都在用）
             if (v > 0) {
                 val h = (size.height * ratio).coerceAtLeast(size.height * 0.07f)
                 drawRoundRect(
@@ -354,7 +354,7 @@ fun WeekBars(
     height: Dp = 90.dp,
     highlightLast: Boolean = true
 ) {
-    // 基准至少 30 分钟，避免几十秒的零头被放大成满格
+    // 基准至少 30 分钟，不然几十秒会被放大成满格
     val maxV = max(30 * 60_000L, values.maxOfOrNull { it.second } ?: 0L)
     val trackColor = Ink.CardHi
     val lastGradient = Brush.verticalGradient(listOf(Ink.Purple, Ink.Indigo))
