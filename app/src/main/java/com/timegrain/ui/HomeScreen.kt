@@ -67,6 +67,16 @@ fun HomeScreen() {
     var streak by remember { mutableIntStateOf(0) }
     var goalMinutes by remember { mutableIntStateOf(Prefs.dailyGoal(context)) }
     var reward by remember { mutableStateOf<Long?>(null) }
+    val timerScale by animateFloatAsState(
+        targetValue = if (reward != null) 1.045f else 1f,
+        animationSpec = spring(dampingRatio = 0.32f, stiffness = Spring.StiffnessMediumLow),
+        label = "timerScale"
+    )
+    val totalScale by animateFloatAsState(
+        targetValue = if (reward != null) 1.018f else 1f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow),
+        label = "totalScale"
+    )
     var selectedCat by remember { mutableLongStateOf(0L) }
     var mode by remember { mutableIntStateOf(TimerMode.NORMAL) }
 
@@ -135,7 +145,14 @@ fun HomeScreen() {
             )
             Spacer(Modifier.height(18.dp))
 
-            GlassCard(Modifier.fillMaxWidth()) {
+            GlassCard(
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = totalScale
+                        scaleY = totalScale
+                    }
+            ) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -203,6 +220,10 @@ fun HomeScreen() {
             Box(
                 Modifier
                     .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = timerScale
+                        scaleY = timerScale
+                    }
                     .then(
                         if (running != null) {
                             Modifier.border(
@@ -224,6 +245,14 @@ fun HomeScreen() {
                         if (running != null) {
                             // 计时中的卡片突出显示
                             ElapsedClock(running!!.startMillis, Ink.Cyan)
+                        } else if (reward != null) {
+                            Text(
+                                text = TimeUtils.formatClock(reward!!),
+                                fontSize = 56.sp,
+                                color = Ink.Cyan,
+                                fontWeight = FontWeight.Light,
+                                style = TextStyle(fontFeatureSettings = "tnum")
+                            )
                         } else {
                             Text(
                                 text = "00:00",
@@ -236,9 +265,11 @@ fun HomeScreen() {
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = when {
-                                running == null -> "准备好了就点开始"
-                                running!!.mode == TimerMode.POMODORO -> "${runningCat?.name ?: ""} · 番茄 ${running!!.pomoMinutes} 分"
-                                else -> runningCat?.name ?: ""
+                                running != null && running!!.mode == TimerMode.POMODORO ->
+                                    "${runningCat?.name ?: ""} · 番茄 ${running!!.pomoMinutes} 分"
+                                running != null -> runningCat?.name ?: ""
+                                reward != null -> "收工，记下来了"
+                                else -> "准备好了就点开始"
                             },
                             fontSize = 13.sp,
                             color = Ink.TextSub
@@ -318,60 +349,10 @@ fun HomeScreen() {
             Spacer(Modifier.height(24.dp))
         }
 
-        reward?.let { SpendReward(it) }
     }
 }
 
-/** 结束计时后弹一下，给点完成感 */
-@Composable
-private fun SpendReward(millis: Long) {
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    val scale by animateFloatAsState(
-        targetValue = if (shown) 1f else 0.6f,
-        animationSpec = spring(dampingRatio = 0.38f, stiffness = Spring.StiffnessMediumLow),
-        label = "rewardScale"
-    )
-    val alpha by animateFloatAsState(
-        targetValue = if (shown) 1f else 0f,
-        animationSpec = tween(durationMillis = 160),
-        label = "rewardAlpha"
-    )
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.35f * alpha)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            Modifier
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    this.alpha = alpha
-                }
-                .clip(RoundedCornerShape(24.dp))
-                .background(Ink.Card.copy(alpha = 0.96f))
-                .padding(horizontal = 34.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("收工", fontSize = 12.sp, color = Ink.TextSub)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                TimeUtils.formatDuration(millis),
-                fontSize = 28.sp,
-                color = Ink.Cyan,
-                fontWeight = FontWeight.Light
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                if (millis >= 25 * 60_000L) "这一段时间，没白花" else "记下来了",
-                fontSize = 11.sp,
-                color = Ink.TextDim
-            )
-        }
-    }
-}
+
 
 @Composable
 private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
