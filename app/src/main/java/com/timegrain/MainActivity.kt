@@ -1,9 +1,13 @@
 package com.timegrain
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -14,9 +18,15 @@ import com.timegrain.ui.AppRoot
 import com.timegrain.ui.theme.TimeGrainTheme
 
 class MainActivity : ComponentActivity() {
+
+    /** 第一次启动就问一次通知权限，不然计时通知和番茄提醒在 Android 13+ 全发不出来 */
+    private val notifyPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        askNotificationPermission()
         setContent {
             var themeMode by remember { mutableIntStateOf(Prefs.themeMode(this)) }
             val dark = when (themeMode) {
@@ -34,5 +44,14 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    private fun askNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        // 只问一次，用户拒绝就靠他去系统设置里开，别每次启动都弹
+        if (Prefs.notifyPermissionAsked(this)) return
+        Prefs.setNotifyPermissionAsked(this, true)
+        notifyPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 }

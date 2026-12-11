@@ -41,10 +41,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.timegrain.BuildConfig
+import com.timegrain.data.Achievements
 import com.timegrain.data.Category
 import com.timegrain.data.CrashLogger
 import com.timegrain.data.Prefs
 import com.timegrain.data.TimeRepository
+import com.timegrain.data.TimeUtils
 import com.timegrain.data.TimerMode
 import com.timegrain.ui.components.AmbientGlow
 import com.timegrain.ui.components.BouncyClickable
@@ -54,6 +57,8 @@ import com.timegrain.ui.components.SectionTitle
 import com.timegrain.ui.theme.Ink
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
 
 @Composable
 fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
@@ -73,6 +78,8 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
     var adding by remember { mutableStateOf(false) }
     var crashCount by remember { mutableIntStateOf(0) }
     var copied by remember { mutableStateOf(false) }
+    var usageBrief by remember { mutableStateOf("") }
+    var usageText by remember { mutableStateOf("") }
     var reloadKey by remember { mutableStateOf(0) }
 
     // 弹窗状态
@@ -82,6 +89,64 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
     LaunchedEffect(reloadKey) {
         categories = repo.categories()
         crashCount = CrashLogger.count(context)
+        // 汇总一份「使用数据」，方便攒一段时间导出给开发者改进
+        runCatching {
+            val stats = repo.achievementStats()
+            val pomo = repo.pomodoroCount()
+            val paused = repo.pausedCount()
+            val pauseTotal = repo.pauseTotalMillis()
+            val sleeps = repo.latestSleep()
+            val sleepCount = repo.sleepCount()
+            val sleepTotal = repo.sleepTotalMillis()
+            val sleepAvg = if (sleepCount > 0) sleepTotal / sleepCount else 0L
+            val unlocked = Achievements.all.count { it.check(stats) }
+
+            usageBrief = "学习 ${stats.sessionCount} 条 · ${TimeUtils.formatDuration(stats.totalMillis)}" +
+                " · 睡眠 $sleepCount 条 · 成就 $unlocked/${Achievements.all.size}"
+
+            val sb = StringBuilder()
+            sb.appendLine("TimeGrain 使用数据")
+            sb.appendLine(
+                "版本 ${BuildConfig.VERSION_NAME} · 导出 " +
+                    SimpleDateFormat("M月d日 HH:mm").format(Date())
+            )
+            sb.appendLine()
+            sb.appendLine("【学习记录】")
+            sb.appendLine("一共 ${stats.sessionCount} 条，合计 ${TimeUtils.formatDuration(stats.totalMillis)}")
+            if (stats.sessionCount > 0) {
+                sb.appendLine("平均每条 ${TimeUtils.formatDuration(stats.totalMillis / stats.sessionCount)}")
+            }
+            sb.appendLine("番茄钟 $pomo 条；有暂停的 $paused 条，暂停累计 ${TimeUtils.formatDuration(pauseTotal)}")
+            sb.appendLine()
+            sb.appendLine("【睡眠】")
+            sb.appendLine("一共 $sleepCount 条，平均 ${TimeUtils.formatDuration(sleepAvg)}")
+            sleeps?.let {
+                sb.appendLine(
+                    "最近一次 ${TimeUtils.formatTimeOfDay(it.bedMillis)} → " +
+                        "${TimeUtils.formatTimeOfDay(it.wakeMillis)}，${TimeUtils.formatDuration(it.durationMillis)}"
+                )
+            }
+            sb.appendLine()
+            sb.appendLine("【成就】")
+            sb.appendLine("解锁 $unlocked / ${Achievements.all.size}")
+            sb.appendLine()
+            sb.appendLine("【设置】")
+            sb.appendLine("每日目标 ${dailyGoal / 60} 小时，专注 $pomoMinutes 分，休息 $breakMinutes 分")
+            sb.appendLine(
+                "暂停超时 $pauseTimeout 分，默认模式 " +
+                    if (defaultMode == TimerMode.NORMAL) "正计时" else "番茄钟"
+            )
+            val themeLabel = when (themeMode) {
+                Prefs.THEME_DARK -> "深色"
+                Prefs.THEME_LIGHT -> "浅色"
+                else -> "跟随系统"
+            }
+            sb.appendLine("主题 $themeLabel，年度目标环 ${if (annualEnabled) "开" else "关"}")
+            sb.appendLine()
+            sb.appendLine("【其他】")
+            sb.appendLine("分类 ${categories.size} 个，崩溃 $crashCount 次")
+            usageText = sb.toString().trim()
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -296,35 +361,49 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
 
             Spacer(Modifier.height(12.dp))
             GlassCard(Modifier.fillMaxWidth()) {
-                SectionTitle("崩溃记录", if (crashCount > 0) "$crashCount 条" else null)
+                SectionTitle("使用数据", "帮你改进 App")
                 Spacer(Modifier.height(8.dp))
-                if (crashCount == 0) {
-                    Text("没有崩溃记录，挺好。", fontSize = 12.sp, color = Ink.TextSub)
-                } else {
-                    Text("有崩溃记录。复制下来发给开发者，修得快。", fontSize = 11.sp, color = Ink.TextSub)
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    usageBrief.ifEmpty { "正在统计…" },
+                    fontSize = 11.sp,
+                    color = Ink.TextSub
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "只在本机汇总，复制后你自己决定发不发。",
+                    fontSize = 10.sp,
+                    color = Ink.TextDim
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BouncyClickable(onClick = {
+                        if (usageText.isEmpty()) return@BouncyClickable
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("TimeGrain usage", usageText))
+                        copied = true
+                        scope.launch {
+                            delay(1500)
+                            copied = false
+                        }
+                    }) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Ink.Cyan)
+                                .padding(horizontal = 16.dp, vertical = 9.dp)
+                        ) {
+                            Text(
+                                if (copied) "已复制" else "复制数据",
+                                color = Color(0xFF1E1E2E),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    if (crashCount > 0) {
                         BouncyClickable(onClick = {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("TimeGrain crashes", CrashLogger.readAll(context)))
-                            copied = true
-                            scope.launch {
-                                delay(1500)
-                                copied = false
-                            }
-                        }) {
-                            Box(
-                                Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Ink.Cyan)
-                                    .padding(horizontal = 16.dp, vertical = 9.dp)
-                            ) {
-                                Text(if (copied) "已复制" else "复制全部", color = Color(0xFF1E1E2E), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        BouncyClickable(onClick = {
-                            CrashLogger.clear(context)
-                            crashCount = 0
                         }) {
                             Box(
                                 Modifier
@@ -332,7 +411,7 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                                     .background(Ink.CardHi)
                                     .padding(horizontal = 16.dp, vertical = 9.dp)
                             ) {
-                                Text("清空", color = Ink.TextSub, fontSize = 12.sp)
+                                Text("复制崩溃日志", color = Ink.TextSub, fontSize = 12.sp)
                             }
                         }
                     }
@@ -343,7 +422,7 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
             GlassCard(Modifier.fillMaxWidth()) {
                 SectionTitle("关于")
                 Spacer(Modifier.height(8.dp))
-                Text("TimeGrain 1.0", fontSize = 13.sp, color = Ink.Text)
+                Text("TimeGrain ${BuildConfig.VERSION_NAME}", fontSize = 13.sp, color = Ink.Text)
                 Spacer(Modifier.height(4.dp))
                 Text("数据只保存在本机，不联网、不上传。", fontSize = 11.sp, color = Ink.TextSub)
             }

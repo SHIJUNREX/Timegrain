@@ -16,8 +16,10 @@ object TimeUtils {
         return cal.timeInMillis
     }
 
-    fun startOfWeek(): Long {
+    /** 所在周的周一 00:00，周一为一周起点；base 可传固定时间方便测试 */
+    fun startOfWeek(base: Long = System.currentTimeMillis()): Long {
         val cal = Calendar.getInstance()
+        cal.timeInMillis = base
         cal.firstDayOfWeek = Calendar.MONDAY
         cal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
         cal.set(Calendar.HOUR_OF_DAY, 0)
@@ -71,24 +73,12 @@ object TimeUtils {
     fun dayLabel(millis: Long): String =
         SimpleDateFormat("M月d日", Locale.getDefault()).format(millis)
 
+    /** 23:00 这种钟点 */
+    fun formatTimeOfDay(millis: Long): String =
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(millis)
+
     fun dateKey(millis: Long): String =
         SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(millis)
-
-    fun daysInYear(): Int {
-        val cal = Calendar.getInstance()
-        return cal.getActualMaximum(Calendar.DAY_OF_YEAR)
-    }
-
-    /** yyyy 年 d 日对应的日期（用于热力图） */
-    fun dayOfYearToMillis(dayOfYear: Int): Long {
-        val cal = Calendar.getInstance()
-        cal.set(Calendar.DAY_OF_YEAR, dayOfYear)
-        cal.set(Calendar.HOUR_OF_DAY, 12)
-        cal.set(Calendar.MINUTE, 0)
-        cal.set(Calendar.SECOND, 0)
-        cal.set(Calendar.MILLISECOND, 0)
-        return cal.timeInMillis
-    }
 
     fun todayOfYear(): Int = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
 }
@@ -105,6 +95,11 @@ object Prefs {
     private const val KEY_ANNUAL_GOAL = "annual_goal"
     private const val KEY_ANNUAL_ENABLED = "annual_goal_enabled"
     private const val KEY_LAST_WEEKLY = "last_weekly_report"
+    private const val KEY_AWARDED_IDS = "awarded_achievement_ids"
+    private const val KEY_AWARD_INIT = "award_baseline_done"
+    private const val KEY_PENDING_AWARD = "pending_achievement_ids"
+    private const val KEY_NOTIFY_ASKED = "notify_permission_asked"
+    private const val KEY_SLEEP_START = "sleep_started_at"
 
     const val THEME_SYSTEM = 0
     const val THEME_DARK = 1
@@ -161,5 +156,49 @@ object Prefs {
     fun pauseTimeout(context: Context): Int = p(context).getInt(KEY_PAUSE_TIMEOUT, 10)
     fun setPauseTimeout(context: Context, v: Int) {
         p(context).edit().putInt(KEY_PAUSE_TIMEOUT, v).apply()
+    }
+
+    /** 已经提示过解锁的成就 id */
+    fun awardedIds(context: Context): Set<String> =
+        p(context).getStringSet(KEY_AWARDED_IDS, emptySet())?.toSet() ?: emptySet()
+
+    fun setAwardedIds(context: Context, ids: Set<String>) {
+        p(context).edit().putStringSet(KEY_AWARDED_IDS, ids.toSet()).apply()
+    }
+
+    /** 是否已建立成就基线（升级后第一次静默记账） */
+    fun achievementInitialized(context: Context): Boolean =
+        p(context).getBoolean(KEY_AWARD_INIT, false)
+
+    fun setAchievementInitialized(context: Context, v: Boolean) {
+        p(context).edit().putBoolean(KEY_AWARD_INIT, v).apply()
+    }
+
+    /** 后台结算产生、等 App 回来再弹的成就 id */
+    fun pendingAwardIds(context: Context): Set<String> =
+        p(context).getStringSet(KEY_PENDING_AWARD, emptySet())?.toSet() ?: emptySet()
+
+    fun addPendingAwardIds(context: Context, ids: Collection<String>) {
+        val merged = pendingAwardIds(context) + ids
+        p(context).edit().putStringSet(KEY_PENDING_AWARD, merged).apply()
+    }
+
+    fun clearPendingAwardIds(context: Context) {
+        p(context).edit().remove(KEY_PENDING_AWARD).apply()
+    }
+
+    /** 通知权限是否已经问过一次（Android 13+ 只问一次，别反复骚扰） */
+    fun notifyPermissionAsked(context: Context): Boolean =
+        p(context).getBoolean(KEY_NOTIFY_ASKED, false)
+
+    fun setNotifyPermissionAsked(context: Context, v: Boolean) {
+        p(context).edit().putBoolean(KEY_NOTIFY_ASKED, v).apply()
+    }
+
+    /** 正在睡觉的入睡时间，0 表示没在睡 */
+    fun sleepStartedAt(context: Context): Long = p(context).getLong(KEY_SLEEP_START, 0L)
+
+    fun setSleepStartedAt(context: Context, v: Long) {
+        p(context).edit().putLong(KEY_SLEEP_START, v).apply()
     }
 }

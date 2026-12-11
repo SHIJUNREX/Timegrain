@@ -1,6 +1,7 @@
 package com.timegrain.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -65,9 +67,7 @@ fun RecordsScreen() {
         categories = repo.categories()
         weekTotal = repo.weekTotal()
         monthTotal = repo.monthTotal()
-        records = repo.sessionsBetween(TimeUtils.startOfYear(), System.currentTimeMillis())
-            .sortedByDescending { it.startMillis }
-            .take(200)
+        records = repo.recentSessions(TimeUtils.startOfYear(), 200)
     }
 
     val catMap = remember(categories) { categories.associateBy { it.id } }
@@ -199,6 +199,8 @@ private fun DeleteConfirm(onCancel: () -> Unit, onConfirm: () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(Color(0x88000000))
+            // 拦住点击，别让下面的列表还能滚/还能点
+            .pointerInput(Unit) { detectTapGestures { } }
             .padding(28.dp),
         contentAlignment = Alignment.Center
     ) {

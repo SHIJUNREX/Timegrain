@@ -1,7 +1,6 @@
 package com.timegrain.data
 
 import android.content.Context
-import kotlinx.coroutines.flow.Flow
 
 /**
  * 数据仓库：所有读写都经过这里，界面层不直接碰数据库。
@@ -20,9 +19,7 @@ class TimeRepository private constructor(context: Context) {
     private val db = AppDatabase.get(context)
     private val categoryDao = db.categoryDao()
     private val sessionDao = db.sessionDao()
-
-    fun observeCategories(): Flow<List<Category>> = categoryDao.observeAll()
-    fun observeRecent(limit: Int = 200): Flow<List<Session>> = sessionDao.observeRecent(limit)
+    private val sleepDao = db.sleepDao()
 
     suspend fun ensureDefaults() {
         if (categoryDao.count() == 0) {
@@ -41,8 +38,6 @@ class TimeRepository private constructor(context: Context) {
             Category(name = name, colorHex = colorHex, sortOrder = list.size)
         )
     }
-
-    suspend fun updateCategory(c: Category) = categoryDao.update(c)
 
     suspend fun addSession(
         categoryId: Long,
@@ -79,120 +74,84 @@ class TimeRepository private constructor(context: Context) {
         sessionDao.deleteById(id)
     }
 
-    suspend fun sessionsBetween(from: Long, to: Long): List<Session> =
-        sessionDao.range(from, to)
-
     suspend fun todaySessions(): List<Session> = sessionDao.range(TimeUtils.startOfDay(), System.currentTimeMillis())
 
-    suspend fun todayTotal(): Long = todaySessions().sumOf { it.durationMillis }
+    // 今天/本周/本月 只要总和，直接 SQL 求和，不读明细
+    suspend fun todayTotal(): Long =
+        sessionDao.sumBetween(TimeUtils.startOfDay(), System.currentTimeMillis())
 
-    suspend fun weekTotal(): Long {
-        val from = TimeUtils.startOfWeek()
-        val now = System.currentTimeMillis()
-        return sessionDao.range(from, now).sumOf { it.durationMillis }
-    }
+    suspend fun weekTotal(): Long =
+        sessionDao.sumBetween(TimeUtils.startOfWeek(), System.currentTimeMillis())
 
-    suspend fun monthTotal(): Long {
-        val from = TimeUtils.startOfMonth()
-        val now = System.currentTimeMillis()
-        return sessionDao.range(from, now).sumOf { it.durationMillis }
-    }
+    suspend fun monthTotal(): Long =
+        sessionDao.sumBetween(TimeUtils.startOfMonth(), System.currentTimeMillis())
 
     private var cachedHeat: Map<Int, Long>? = null
     private var cachedHeatAt = 0L
     private var cachedMonthHeat: Map<Int, Long>? = null
     private var cachedMonthHeatAt = 0L
 
-    /** 今年每一天的累计时长（按年中第几天索引），10 分钟内复用 */
+    /** 今年每一天的累计时长（按年中第几天索引），SQL 聚合 + 10 分钟缓存 */
     suspend fun yearHeat(): Map<Int, Long> {
         val now = System.currentTimeMillis()
         cachedHeat?.let { if (now - cachedHeatAt < 10 * 60_000L) return it }
-        val result = computeYearHeat()
+        val result = sessionDao.dayTotalsByYear(TimeUtils.startOfYear(), now)
+            .associate { it.day to it.total }
         cachedHeat = result
         cachedHeatAt = now
         return result
     }
 
-    private suspend fun computeYearHeat(): Map<Int, Long> {
-        val from = TimeUtils.startOfYear()
-        val now = System.currentTimeMillis()
-        val sessions = sessionDao.range(from, now)
-        val cal = java.util.Calendar.getInstance()
-        val map = HashMap<Int, Long>()
-        sessions.forEach { s ->
-            cal.timeInMillis = s.startMillis
-            val doy = cal.get(java.util.Calendar.DAY_OF_YEAR)
-            map[doy] = (map[doy] ?: 0L) + s.durationMillis
-        }
-        return map
-    }
-
-    /** 本月每天的累计时长（按月中第几天索引），10 分钟内复用 */
+    /** 本月每天的累计时长（按月中第几天索引），SQL 聚合 + 10 分钟缓存 */
     suspend fun monthHeat(): Map<Int, Long> {
         val now = System.currentTimeMillis()
         cachedMonthHeat?.let { if (now - cachedMonthHeatAt < 10 * 60_000L) return it }
-        val result = computeMonthHeat()
+        val result = sessionDao.dayTotalsByMonth(TimeUtils.startOfMonth(), now)
+            .associate { it.day to it.total }
         cachedMonthHeat = result
         cachedMonthHeatAt = now
         return result
     }
 
-    private suspend fun computeMonthHeat(): Map<Int, Long> {
-        val from = TimeUtils.startOfMonth()
-        val now = System.currentTimeMillis()
-        val sessions = sessionDao.range(from, now)
-        val cal = java.util.Calendar.getInstance()
-        val map = HashMap<Int, Long>()
-        sessions.forEach { s ->
-            cal.timeInMillis = s.startMillis
-            val d = cal.get(java.util.Calendar.DAY_OF_MONTH)
-            map[d] = (map[d] ?: 0L) + s.durationMillis
-        }
-        return map
+    /** 记录页只要最近 200 条，SQL 排序截断，数据多了也不卡 */
+    suspend fun recentSessions(from: Long, limit: Int = 200): List<Session> =
+        sessionDao.recentSince(from, limit)
+
+    /** 连续打卡天数（截至今天，或昨天） */
+    suspend fun streak(): Int = streakFromDays(recentDays())
+
+    private suspend fun recentDays(): Set<String> {
+        val from = System.currentTimeMillis() - 366L * 24 * 3600 * 1000
+        return sessionDao.recentDayKeys(from).toHashSet()
     }
 
-    /** 成就统计：一次全量查询算完，避免三次扫描 */
-    suspend fun achievementStats(): AchievementStats {
-        val sessions = sessionDao.range(0L, System.currentTimeMillis())
-        val total = sessions.sumOf { it.durationMillis }
-        val dayMap = HashMap<String, Long>()
-        sessions.forEach { s ->
-            val k = TimeUtils.dateKey(s.startMillis)
-            dayMap[k] = (dayMap[k] ?: 0L) + s.durationMillis
-        }
-        val maxDay = dayMap.values.maxOrNull() ?: 0L
+    private fun streakFromDays(days: Set<String>): Int {
+        if (days.isEmpty()) return 0
         var streak = 0
         val cal = java.util.Calendar.getInstance()
-        while (true) {
-            val key = TimeUtils.dateKey(cal.timeInMillis)
-            if (dayMap.containsKey(key)) {
-                streak++
-                cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
-            } else {
-                if (streak == 0) {
-                    cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
-                    if (dayMap.containsKey(TimeUtils.dateKey(cal.timeInMillis))) {
-                        streak++
-                        cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
-                        continue
-                    }
-                }
-                break
-            }
+        // 今天还没记就从昨天开始数，早上打开不算断签
+        if (!days.contains(TimeUtils.dateKey(cal.timeInMillis))) {
+            cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
         }
-        return AchievementStats(total, streak, maxDay, sessions.size)
+        while (days.contains(TimeUtils.dateKey(cal.timeInMillis))) {
+            streak++
+            cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+        }
+        return streak
     }
+
+    /** 成就统计：SQL 聚合，不把每条记录都建成对象 */
+    suspend fun achievementStats(): AchievementStats = AchievementStats(
+        totalMillis = sessionDao.totalMillis(),
+        streak = streakFromDays(recentDays()),
+        maxDayMillis = sessionDao.maxDayMillis(),
+        sessionCount = sessionDao.totalCount()
+    )
 
     /** 生成本周周报：和上周比、最佳日、最投入的分类 */
     suspend fun weeklyReport(): WeeklyReport {
-        val cal = java.util.Calendar.getInstance()
-        cal.firstDayOfWeek = java.util.Calendar.MONDAY
-        cal.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.MONDAY)
-        cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
-        cal.set(java.util.Calendar.MINUTE, 0)
-        cal.set(java.util.Calendar.SECOND, 0)
-        cal.set(java.util.Calendar.MILLISECOND, 0)
-        val weekStart = cal.timeInMillis
+        // 和首页周报标识用同一个起点，跨年不会错位
+        val weekStart = TimeUtils.startOfWeek()
         val now = System.currentTimeMillis()
         val lastWeekStart = weekStart - 7L * 24 * 3600 * 1000
 
@@ -230,42 +189,39 @@ class TimeRepository private constructor(context: Context) {
         )
     }
 
-    /** 连续打卡天数（截至今天，或昨天） */
-    suspend fun streak(): Int {
-        val days = HashSet<String>()
-        val from = System.currentTimeMillis() - 366L * 24 * 3600 * 1000
-        val sessions = sessionDao.range(from, System.currentTimeMillis())
-        sessions.forEach { days.add(TimeUtils.dateKey(it.startMillis)) }
-        if (days.isEmpty()) return 0
-        var streak = 0
-        val cal = java.util.Calendar.getInstance()
-        while (true) {
-            val key = TimeUtils.dateKey(cal.timeInMillis)
-            if (days.contains(key)) {
-                streak++
-                cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
-            } else {
-                if (streak == 0) {
-                    cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
-                    val key2 = TimeUtils.dateKey(cal.timeInMillis)
-                    if (days.contains(key2)) {
-                        streak++
-                        cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
-                        continue
-                    }
-                }
-                break
-            }
-        }
-        return streak
-    }
+    /** 累计总时长（用于里程碑），SQL 求和不再逐条累加 */
+    suspend fun totalAllTime(): Long = sessionDao.totalMillis()
 
-    /** 累计总时长（用于里程碑），不扫 1970 到现在 */
-    suspend fun totalAllTime(): Long {
-        val cal = java.util.Calendar.getInstance()
-        cal.add(java.util.Calendar.YEAR, -5)
-        val from = cal.timeInMillis
-        val now = System.currentTimeMillis()
-        return sessionDao.range(from, now).sumOf { it.durationMillis }
-    }
+    // ---------- 睡眠（独立存储，不算进学习统计） ----------
+
+    suspend fun addSleep(bedMillis: Long, wakeMillis: Long, restMillis: Long = 0L): Long = sleepDao.insert(
+        SleepRecord(
+            bedMillis = bedMillis,
+            wakeMillis = wakeMillis,
+            durationMillis = (wakeMillis - bedMillis).coerceAtLeast(0L),
+            restMillis = restMillis
+        )
+    )
+
+    /** 最近若干天起床的睡眠记录，按起床时间正序 */
+    suspend fun sleepSince(from: Long): List<SleepRecord> = sleepDao.since(from)
+
+    /** 最近的睡眠记录，按起床时间倒序 */
+    suspend fun recentSleeps(limit: Int = 30): List<SleepRecord> = sleepDao.recent(limit)
+
+    suspend fun latestSleep(): SleepRecord? = sleepDao.latest()
+
+    suspend fun deleteSleep(id: Long) = sleepDao.deleteById(id)
+
+    suspend fun sleepCount(): Int = sleepDao.count()
+
+    suspend fun sleepTotalMillis(): Long = sleepDao.totalMillis()
+
+    // ---------- 「使用数据」导出用 ----------
+
+    suspend fun pomodoroCount(): Int = sessionDao.pomodoroCount()
+
+    suspend fun pausedCount(): Int = sessionDao.pausedCount()
+
+    suspend fun pauseTotalMillis(): Long = sessionDao.pauseTotalMillis()
 }

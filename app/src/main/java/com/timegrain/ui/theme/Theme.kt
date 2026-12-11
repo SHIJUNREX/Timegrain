@@ -31,7 +31,9 @@ data class Palette(
     val red: Color,
     val green: Color,
     val orange: Color,
-    val yellow: Color
+    val yellow: Color,
+    /** 睡眠专用色：柔和的雾蓝，比紫色更像夜晚，看着不刺眼 */
+    val sleep: Color
 )
 
 /** Catppuccin Mocha */
@@ -51,7 +53,8 @@ val DarkPalette = Palette(
     red = Color(0xFFF38BA8),     // Red
     green = Color(0xFFA6E3A1),   // Green
     orange = Color(0xFFFAB387),  // Peach
-    yellow = Color(0xFFF9E2AF)   // Yellow
+    yellow = Color(0xFFF9E2AF),  // Yellow
+    sleep = Color(0xFF5E8CFF)    // 鲜亮的蓝，醒目但不刺眼
 )
 
 /** Catppuccin Latte */
@@ -71,7 +74,8 @@ val LightPalette = Palette(
     red = Color(0xFFD20F39),     // Red
     green = Color(0xFF40A02B),   // Green
     orange = Color(0xFFFE640B),  // Peach
-    yellow = Color(0xFFDF8E1D)   // Yellow
+    yellow = Color(0xFFDF8E1D),  // Yellow
+    sleep = Color(0xFF2456D8)    // 饱和深蓝，白底上够鲜
 )
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }
@@ -93,6 +97,7 @@ object Ink {
     val Green: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.green
     val Orange: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.orange
     val Yellow: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.yellow
+    val Sleep: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.sleep
 }
 
 @Composable

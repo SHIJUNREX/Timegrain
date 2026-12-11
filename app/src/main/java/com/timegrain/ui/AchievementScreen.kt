@@ -1,5 +1,9 @@
 package com.timegrain.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,40 +31,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.timegrain.data.AchievementDef
 import com.timegrain.data.AchievementStats
+import com.timegrain.data.Achievements
 import com.timegrain.data.TimeRepository
 import com.timegrain.data.TimeUtils
 import com.timegrain.ui.components.BouncyClickable
 import com.timegrain.ui.components.GlassCard
 import com.timegrain.ui.theme.Ink
-
-data class AchievementDef(
-    val id: String,
-    val title: String,
-    val desc: String,
-    val emoji: String,
-    val check: (AchievementStats) -> Boolean
-)
-
-val achievements = listOf(
-    AchievementDef("h1", "起步", "累计 1 小时", "🌱") { it.totalMillis >= 3_600_000L },
-    AchievementDef("h10", "渐入佳境", "累计 10 小时", "🌿") { it.totalMillis >= 10 * 3_600_000L },
-    AchievementDef("h50", "小有所成", "累计 50 小时", "🌳") { it.totalMillis >= 50 * 3_600_000L },
-    AchievementDef("h100", "百时斩", "累计 100 小时", "🏅") { it.totalMillis >= 100 * 3_600_000L },
-    AchievementDef("h500", "五百小时", "累计 500 小时", "👑") { it.totalMillis >= 500 * 3_600_000L },
-    AchievementDef("s3", "三天不断", "连续记录 3 天", "🔥") { it.streak >= 3 },
-    AchievementDef("s7", "一周不断", "连续记录 7 天", "⚡") { it.streak >= 7 },
-    AchievementDef("s30", "三十天", "连续记录 30 天", "💎") { it.streak >= 30 },
-    AchievementDef("d4", "专注四小时", "单日累计 4 小时", "🎯") { it.maxDayMillis >= 4 * 3_600_000L },
-    AchievementDef("d8", "埋头八小时", "单日累计 8 小时", "🏆") { it.maxDayMillis >= 8 * 3_600_000L },
-    AchievementDef("c100", "一百次计时", "完成 100 次计时", "⏱️") { it.sessionCount >= 100 }
-)
 
 /** 成就页（全屏弹窗） */
 @Composable
@@ -74,7 +59,7 @@ fun AchievementDialog(onDismiss: () -> Unit) {
     }
 
     val s = stats
-    val unlockedCount = s?.let { st -> achievements.count { it.check(st) } } ?: 0
+    val unlockedCount = s?.let { st -> Achievements.all.count { it.check(st) } } ?: 0
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
@@ -88,7 +73,7 @@ fun AchievementDialog(onDismiss: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("成就", fontSize = 18.sp, color = Ink.Text, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    Text("$unlockedCount / ${achievements.size}", fontSize = 12.sp, color = Ink.Cyan)
+                    Text("$unlockedCount / ${Achievements.all.size}", fontSize = 12.sp, color = Ink.Cyan)
                 }
                 Spacer(Modifier.height(12.dp))
                 Column(
@@ -96,7 +81,7 @@ fun AchievementDialog(onDismiss: () -> Unit) {
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                 ) {
-                    achievements.chunked(2).forEach { row ->
+                    Achievements.all.chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { def ->
                                 val unlocked = s?.let { def.check(it) } ?: false
@@ -139,6 +124,91 @@ private fun AchievementCard(def: AchievementDef, unlocked: Boolean, modifier: Mo
             Spacer(Modifier.height(4.dp))
             Text(def.title, fontSize = 12.sp, color = Ink.Text, fontWeight = FontWeight.Medium)
             Text(def.desc, fontSize = 9.sp, color = Ink.TextDim)
+        }
+    }
+}
+
+/**
+ * 刚解锁时的弹卡，一次一张，手动收下。
+ * 弹一次只报一个，连着解锁两个就排两张，不叠在一起。
+ */
+@Composable
+fun AchievementUnlockDialog(def: AchievementDef, onDismiss: () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+
+    val scale by animateFloatAsState(
+        targetValue = if (shown) 1f else 0.82f,
+        animationSpec = spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessLow),
+        label = "unlockScale"
+    )
+    val fade by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(180),
+        label = "unlockFade"
+    )
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0x99000000))
+                .padding(horizontal = 34.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            GlassCard(
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = fade
+                    }
+            ) {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "成就解锁",
+                        fontSize = 10.sp,
+                        color = Ink.Cyan,
+                        letterSpacing = 3.sp
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(def.emoji, fontSize = 46.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        def.title,
+                        fontSize = 20.sp,
+                        color = Ink.Text,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(def.desc, fontSize = 12.sp, color = Ink.TextSub)
+                    Spacer(Modifier.height(18.dp))
+                    BouncyClickable(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(Ink.Cyan)
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "收下",
+                                color = Color(0xFF1E1E2E),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -12,6 +12,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.timegrain.MainActivity
 import com.timegrain.R
+import com.timegrain.data.AchievementTracker
 import com.timegrain.data.TimeUtils
 import com.timegrain.data.TimerMode
 import com.timegrain.data.TimeRepository
@@ -29,7 +30,6 @@ import kotlinx.coroutines.launch
 class TimerService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var loop: Job? = null
-    private var pomoNotified = false
 
     companion object {
         private const val CHANNEL_TIMER = "timer"
@@ -66,7 +66,6 @@ class TimerService : Service() {
             return START_NOT_STICKY
         }
         startForeground(ID_TIMER, buildTimerNotification(0L, paused = snap.paused, pausedFor = 0L))
-        pomoNotified = false
         if (loop?.isActive != true) {
             loop = scope.launch {
                 while (isActive) {
@@ -90,17 +89,38 @@ class TimerService : Service() {
                                 )
                             }
                             TimerState.stop(this@TimerService)
+                            // 后台结算也可能解锁成就，存成待提示，等 App 回到前台再弹
+                            runCatching {
+                                val fresh = AchievementTracker.detect(this@TimerService)
+                                AchievementTracker.pushPending(this@TimerService, fresh)
+                            }
                             notifyAutoStop()
                             break
                         }
                         updateTimerNotification(s.categoryId, pausedFor, paused = true)
                     } else {
                         val elapsed = (now - s.startMillis - s.pauseAccum).coerceAtLeast(0L)
-                        if (s.mode == TimerMode.POMODORO && !pomoNotified) {
+                        // 番茄钟到点直接收工：按整轮时长记账，不再只是发个通知让你自己停
+                        if (s.mode == TimerMode.POMODORO) {
                             val target = s.pomoMinutes * 60_000L
                             if (elapsed >= target) {
-                                pomoNotified = true
-                                notifyBreak(s.breakMinutes)
+                                runCatching {
+                                    TimeRepository.get(applicationContext).addSession(
+                                        s.categoryId,
+                                        s.startMillis,
+                                        s.startMillis + target,
+                                        s.mode,
+                                        "",
+                                        s.pauseAccum
+                                    )
+                                }
+                                TimerState.stop(this@TimerService)
+                                runCatching {
+                                    val fresh = AchievementTracker.detect(this@TimerService)
+                                    AchievementTracker.pushPending(this@TimerService, fresh)
+                                }
+                                notifyPomoDone(s.breakMinutes)
+                                break
                             }
                         }
                         updateTimerNotification(s.categoryId, elapsed, paused = false)
@@ -174,10 +194,10 @@ class TimerService : Service() {
         getSystemService(NotificationManager::class.java).notify(2003, builder.build())
     }
 
-    private fun notifyBreak(breakMinutes: Int) {
+    private fun notifyPomoDone(breakMinutes: Int) {
         val builder = NotificationCompat.Builder(this, CHANNEL_POMO)
             .setContentTitle("这一轮完成了")
-            .setContentText("休息 $breakMinutes 分钟，别急着切手机")
+            .setContentText("已经自动记下来了，休息 $breakMinutes 分钟")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentIntent(contentIntent())
             .setAutoCancel(true)

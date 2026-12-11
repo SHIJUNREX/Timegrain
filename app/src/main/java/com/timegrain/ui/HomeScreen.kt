@@ -41,6 +41,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.timegrain.data.AchievementDef
+import com.timegrain.data.AchievementTracker
 import com.timegrain.data.Category
 import com.timegrain.data.Prefs
 import com.timegrain.data.TimeRepository
@@ -69,6 +73,8 @@ fun HomeScreen() {
     var goalMinutes by remember { mutableIntStateOf(Prefs.dailyGoal(context)) }
     var reward by remember { mutableStateOf<Long?>(null) }
     var weekly by remember { mutableStateOf<com.timegrain.data.WeeklyReport?>(null) }
+    // 刚解锁的成就，排队一张一张弹
+    var unlockQueue by remember { mutableStateOf<List<AchievementDef>>(emptyList()) }
     val timerScale by animateFloatAsState(
         targetValue = if (reward != null) 1.045f else 1f,
         animationSpec = spring(dampingRatio = 0.32f, stiffness = Spring.StiffnessMediumLow),
@@ -80,7 +86,8 @@ fun HomeScreen() {
         label = "totalScale"
     )
     var selectedCat by remember { mutableLongStateOf(0L) }
-    var mode by remember { mutableIntStateOf(TimerMode.NORMAL) }
+    // 跟随设置里的默认模式，别写死正计时
+    var mode by remember { mutableIntStateOf(Prefs.defaultMode(context)) }
 
     LaunchedEffect(Unit) {
         repo.ensureDefaults()
@@ -95,22 +102,74 @@ fun HomeScreen() {
         runCatching {
             val cal = java.util.Calendar.getInstance()
             if (cal.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SUNDAY) {
-                val key = "${cal.get(java.util.Calendar.YEAR)}-W${cal.get(java.util.Calendar.WEEK_OF_YEAR)}"
+                // 用本周周一的日期做标识，跨年时不会和日历对不上
+                val key = TimeUtils.dateKey(TimeUtils.startOfWeek())
                 if (Prefs.lastWeeklyReport(context) != key) {
                     weekly = repo.weeklyReport()
                     Prefs.setLastWeeklyReport(context, key)
                 }
             }
         }
+
+        // 第一次跑：把已经拿到的成就静默记账，升级后不补弹一堆旧的
+        runCatching { AchievementTracker.ensureBaseline(context) }
+        // 后台自动结算攒下的解锁，回到前台补弹
+        runCatching {
+            val pendingDefs = AchievementTracker.consumePending(context)
+            if (pendingDefs.isNotEmpty()) unlockQueue = unlockQueue + pendingDefs
+        }
     }
 
     val runningCat = categories.find { it.id == running?.categoryId }
 
+    // 从后台切回来时补一次：服务可能在后台结算了计时并攒下待提示的成就
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        scope.launch {
+            runCatching {
+                // 服务把计时结算掉时 UI 不知道，这里跟真实状态对齐，
+                // 否则会一直显示「已暂停」，再点结束还会多写一条记录
+                val snap = TimerState.snapshot(context)
+                if (snap == null) {
+                    if (running != null) {
+                        running = null
+                        todayTotal = repo.todayTotal()
+                        streak = repo.streak()
+                    }
+                } else {
+                    running = snap
+                }
+                val pendingDefs = AchievementTracker.consumePending(context)
+                if (pendingDefs.isNotEmpty()) unlockQueue = unlockQueue + pendingDefs
+            }
+        }
+    }
+
+    // 前台时也要跟着服务走：暂停超时、番茄到点都是在服务里结算的，
+    // 界面不刷新就会一直停在「计时中」。每秒看一眼状态，只有变化才改 state
+    LaunchedEffect(running != null) {
+        if (running == null) return@LaunchedEffect
+        while (true) {
+            delay(1000L)
+            if (TimerState.snapshot(context) == null) {
+                running = null
+                todayTotal = repo.todayTotal()
+                streak = repo.streak()
+                val pendingDefs = runCatching { AchievementTracker.consumePending(context) }
+                    .getOrDefault(emptyList())
+                if (pendingDefs.isNotEmpty()) unlockQueue = unlockQueue + pendingDefs
+                return@LaunchedEffect
+            }
+        }
+    }
+
     fun startTimer() {
-        if (selectedCat <= 0L) return
+        // 分类可能已经被删掉，回退到第一个可用的，别把记录挂到不存在的分类上
+        val catId = selectedCat.takeIf { id -> categories.any { it.id == id } }
+            ?: categories.firstOrNull()?.id ?: return
+        selectedCat = catId
         TimerState.start(
             context,
-            selectedCat,
+            catId,
             mode,
             Prefs.pomoMinutes(context),
             Prefs.breakMinutes(context)
@@ -146,16 +205,21 @@ fun HomeScreen() {
         TimerService.stop(context)
         reward = effective
         scope.launch {
-            repo.addSession(
-                snap.categoryId,
-                snap.startMillis,
-                snap.startMillis + effective,
-                snap.mode,
-                "",
-                pauseTotal
-            )
-            todayTotal = repo.todayTotal()
-            streak = repo.streak()
+            // 写库异常不该把界面协程带崩，失败就只丢这一笔
+            runCatching {
+                repo.addSession(
+                    snap.categoryId,
+                    snap.startMillis,
+                    snap.startMillis + effective,
+                    snap.mode,
+                    "",
+                    pauseTotal
+                )
+                todayTotal = repo.todayTotal()
+                streak = repo.streak()
+                val fresh = AchievementTracker.detect(context)
+                if (fresh.isNotEmpty()) unlockQueue = unlockQueue + fresh
+            }
             kotlinx.coroutines.delay(900)
             reward = null
         }
@@ -377,7 +441,8 @@ fun HomeScreen() {
 
             Spacer(Modifier.height(22.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (running != null) {
+                // 番茄钟不给暂停：打断即作废是番茄钟的规矩，正计时才需要
+                if (running != null && running!!.mode != TimerMode.POMODORO) {
                     BouncyClickable(
                         onClick = { if (running!!.paused) resumeTimer() else pauseTimer() },
                         modifier = Modifier.weight(1f)
@@ -401,7 +466,9 @@ fun HomeScreen() {
                 }
                 BouncyClickable(
                     onClick = { if (running != null) stopTimer() else startTimer() },
-                    modifier = Modifier.weight(if (running != null) 1.4f else 1f)
+                    modifier = Modifier.weight(
+                        if (running != null && running!!.mode != TimerMode.POMODORO) 1.4f else 1f
+                    )
                 ) {
                     Box(
                         Modifier
@@ -423,6 +490,9 @@ fun HomeScreen() {
             Spacer(Modifier.height(24.dp))
         }
 
+        unlockQueue.firstOrNull()?.let { def ->
+            AchievementUnlockDialog(def) { unlockQueue = unlockQueue.drop(1) }
+        }
     }
 }
 

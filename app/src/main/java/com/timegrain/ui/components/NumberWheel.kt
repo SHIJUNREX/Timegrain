@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -43,6 +44,11 @@ fun NumberWheel(
         derivedStateOf {
             state.firstVisibleItemIndex.coerceIn(0, values.lastIndex.coerceAtLeast(0))
         }
+    }
+
+    // 中心项变了就通知外面，少了这句滚轮选了也不生效
+    LaunchedEffect(centerIndex) {
+        onCenterChange(centerIndex)
     }
 
     Box(Modifier.fillMaxWidth().height(itemHeight * 3)) {

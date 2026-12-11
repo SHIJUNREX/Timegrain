@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.timegrain.data.Category
 import com.timegrain.data.Prefs
 import com.timegrain.data.Session
+import com.timegrain.data.SleepRecord
 import com.timegrain.data.TimeRepository
 import com.timegrain.data.TimeUtils
 import com.timegrain.ui.components.AmbientGlow
@@ -71,6 +72,7 @@ fun StatsScreen() {
     var annualGoalHours by remember { mutableIntStateOf(Prefs.annualGoal(context)) }
     var dailyGoalMin by remember { mutableIntStateOf(Prefs.dailyGoal(context)) }
     var todaySessions by remember { mutableStateOf<List<Session>>(emptyList()) }
+    var sleepList by remember { mutableStateOf<List<SleepRecord>>(emptyList()) }
     val monthLabel = remember {
         val c = java.util.Calendar.getInstance()
         "${c.get(java.util.Calendar.YEAR)} 年 ${c.get(java.util.Calendar.MONTH) + 1} 月"
@@ -93,6 +95,8 @@ fun StatsScreen() {
         yearTotal = heat.values.sum()
         monthHeat = repo.monthHeat()
         totalAll = repo.totalAllTime()
+        // 睡眠单独查，按起床日算归属，不混进学习统计
+        sleepList = repo.sleepSince(TimeUtils.startOfDay(6))
         annualGoalHours = Prefs.annualGoal(context)
         dailyGoalMin = Prefs.dailyGoal(context)
     }
@@ -219,6 +223,9 @@ fun StatsScreen() {
                     Text("多", fontSize = 9.sp, color = Ink.TextDim)
                 }
             }
+
+            Spacer(Modifier.height(12.dp))
+            SleepSection(sleepList)
 
             if (byCat.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
@@ -494,4 +501,90 @@ private fun YearRing(progress: Float) {
             fontWeight = FontWeight.SemiBold
         )
     }
+}
+
+/** 睡眠区块：紫色单独一块，和学习时长分开看，方便调作息 */
+@Composable
+private fun SleepSection(records: List<SleepRecord>) {
+    val sleepColor = Ink.Sleep
+    val days = remember { (6 downTo 0).map { TimeUtils.startOfDay(it) } }
+    val byDay = remember(records) { records.groupBy { TimeUtils.dateKey(it.wakeMillis) } }
+    val values = days.map { start ->
+        byDay[TimeUtils.dateKey(start)]?.sumOf { it.durationMillis } ?: 0L
+    }
+    val maxV = values.maxOrNull() ?: 0L
+
+    GlassCard(Modifier.fillMaxWidth()) {
+        SectionTitle("睡眠", "最近 7 天")
+        Spacer(Modifier.height(12.dp))
+        if (records.isEmpty()) {
+            Text(
+                "还没有睡眠记录。回首页点「我睡了」，早上点「我起了」就记上了。",
+                fontSize = 11.sp,
+                color = Ink.TextSub
+            )
+        } else {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(76.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                days.forEachIndexed { i, start ->
+                    val v = values[i]
+                    val h = if (maxV > 0L) {
+                        (v.toFloat() / maxV * 56f).coerceAtLeast(if (v > 0L) 4f else 2f)
+                    } else 2f
+                    val dayNum = remember(start) {
+                        java.util.Calendar.getInstance()
+                            .apply { timeInMillis = start }
+                            .get(java.util.Calendar.DAY_OF_MONTH)
+                    }
+                    Column(
+                        Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(h.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(if (v > 0L) sleepColor else Ink.CardHi)
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text("$dayNum", fontSize = 9.sp, color = Ink.TextDim)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth()) {
+                SleepStat("平均入睡", avgClock(records, wake = false), Modifier.weight(1f))
+                SleepStat("平均起床", avgClock(records, wake = true), Modifier.weight(1f))
+                SleepStat("这 7 天", TimeUtils.formatDuration(values.sum()), Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SleepStat(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, fontSize = 10.sp, color = Ink.TextDim)
+        Spacer(Modifier.height(3.dp))
+        Text(value, fontSize = 14.sp, color = Ink.Sleep, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** 平均入睡/起床时刻。入睡过了午夜时，把凌晨那几个小时算成前一晚 */
+private fun avgClock(records: List<SleepRecord>, wake: Boolean): String {
+    if (records.isEmpty()) return "—"
+    val mins = records.map {
+        val cal = java.util.Calendar.getInstance()
+        cal.timeInMillis = if (wake) it.wakeMillis else it.bedMillis
+        cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+    }
+    val adjusted = mins.map { m -> if (!wake && m < 12 * 60) m + 24 * 60 else m }
+    val avg = (adjusted.average().toInt()) % (24 * 60)
+    return "%02d:%02d".format(avg / 60, avg % 60)
 }

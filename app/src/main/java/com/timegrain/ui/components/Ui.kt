@@ -58,15 +58,17 @@ private fun createNoiseBitmap(size: Int = 256): ImageBitmap {
     return bmp.asImageBitmap()
 }
 
+// 颗粒纹理全局一份就够，每张卡片各建一份 256KB 太浪费
+private val noiseBitmap: ImageBitmap by lazy { createNoiseBitmap() }
+private val noiseBrush: ShaderBrush by lazy {
+    ShaderBrush(ImageShader(noiseBitmap, TileMode.Repeated, TileMode.Repeated))
+}
+
 /** 磨砂颗粒叠加层 */
 @Composable
 fun NoiseOverlay(alpha: Float, modifier: Modifier = Modifier) {
-    val noise = remember { createNoiseBitmap() }
-    val brush = remember(noise) {
-        ShaderBrush(ImageShader(noise, TileMode.Repeated, TileMode.Repeated))
-    }
     androidx.compose.foundation.Canvas(modifier) {
-        drawRect(brush = brush, alpha = alpha, blendMode = BlendMode.Overlay)
+        drawRect(brush = noiseBrush, alpha = alpha, blendMode = BlendMode.Overlay)
     }
 }
 
@@ -212,8 +214,8 @@ fun BouncyClickable(
         },
         label = "bounce"
     )
-    // 统一节流 280ms，防止手抖连点造成重复操作
-    var lastClickAt by remember { mutableStateOf(0L) }
+    // 统一节流 280ms，防止手抖连点造成重复操作。用普通数组存，别为点击时间触发重组
+    val lastClickAt = remember { longArrayOf(0L) }
     Box(
         modifier = modifier
             .graphicsLayer {
@@ -222,8 +224,8 @@ fun BouncyClickable(
             }
             .clickable(interactionSource = interaction, indication = null) {
                 val now = SystemClock.elapsedRealtime()
-                if (now - lastClickAt >= 280L) {
-                    lastClickAt = now
+                if (now - lastClickAt[0] >= 280L) {
+                    lastClickAt[0] = now
                     onClick()
                 }
             }
