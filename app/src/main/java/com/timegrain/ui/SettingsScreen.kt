@@ -424,6 +424,8 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text("TimeGrain ${BuildConfig.VERSION_NAME}", fontSize = 13.sp, color = Ink.Text)
                 Spacer(Modifier.height(4.dp))
+                Text("GitHub：SHIJUNREX", fontSize = 11.sp, color = Ink.TextSub)
+                Spacer(Modifier.height(4.dp))
                 Text("数据只保存在本机，不联网、不上传。", fontSize = 11.sp, color = Ink.TextSub)
             }
             Spacer(Modifier.height(24.dp))

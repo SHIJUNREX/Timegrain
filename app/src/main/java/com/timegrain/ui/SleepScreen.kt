@@ -366,20 +366,22 @@ fun WakeDialog(onDismiss: () -> Unit, onSaved: () -> Unit) {
             Text("几点醒的", fontSize = 12.sp, color = Ink.TextSub)
             Spacer(Modifier.height(6.dp))
             // 从最近的时间点开始：懒得滚就从现在往回挑
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(0, 15, 30, 60).forEach { back ->
-                    ChoiceMini(
-                        label = when {
-                            back == 0 -> "现在"
-                            back == 60 -> "1 小时前"
-                            else -> "$back 分前"
-                        },
-                        selected = false
-                    ) {
-                        val c = Calendar.getInstance().apply { add(Calendar.MINUTE, -back) }
-                        hour = c.get(Calendar.HOUR_OF_DAY)
-                        minute = c.get(Calendar.MINUTE)
-                        wheelKey++
+                    Box(Modifier.weight(1f)) {
+                        ChoiceMini(
+                            label = when {
+                                back == 0 -> "现在"
+                                back == 60 -> "1 小时前"
+                                else -> "$back 分前"
+                            },
+                            selected = false
+                        ) {
+                            val c = Calendar.getInstance().apply { add(Calendar.MINUTE, -back) }
+                            hour = c.get(Calendar.HOUR_OF_DAY)
+                            minute = c.get(Calendar.MINUTE)
+                            wheelKey++
+                        }
                     }
                 }
             }
@@ -406,12 +408,22 @@ fun WakeDialog(onDismiss: () -> Unit, onSaved: () -> Unit) {
 
             Text("躺了多久才睡着", fontSize = 12.sp, color = Ink.TextSub)
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                restOptions.forEach { v ->
-                    ChoiceMini(
-                        label = if (v == 0) "倒头就睡" else "$v 分",
-                        selected = rest == v
-                    ) { rest = v }
+            // 一行放不下 8 个，拆成两行四个，等宽排开
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                restOptions.chunked(4).forEach { rowValues ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rowValues.forEach { v ->
+                            Box(Modifier.weight(1f)) {
+                                ChoiceMini(
+                                    label = if (v == 0) "倒头就睡" else "$v 分",
+                                    selected = rest == v
+                                ) { rest = v }
+                            }
+                        }
+                        if (rowValues.size < 4) {
+                            repeat(4 - rowValues.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -457,17 +469,20 @@ fun WakeDialog(onDismiss: () -> Unit, onSaved: () -> Unit) {
 
 @Composable
 private fun ChoiceMini(label: String, selected: Boolean, onClick: () -> Unit) {
-    BouncyClickable(onClick = onClick) {
+    BouncyClickable(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Box(
             Modifier
+                .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(if (selected) Ink.Sleep else Ink.CardHi)
-                .padding(horizontal = 10.dp, vertical = 7.dp)
+                .padding(horizontal = 6.dp, vertical = 7.dp),
+            contentAlignment = Alignment.Center
         ) {
             Text(
                 label,
                 color = if (selected) Color.White else Ink.TextSub,
-                fontSize = 11.sp
+                fontSize = 11.sp,
+                maxLines = 1
             )
         }
     }
