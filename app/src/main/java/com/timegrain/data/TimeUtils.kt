@@ -103,6 +103,7 @@ object Prefs {
     private const val KEY_DAILY_GOAL = "daily_goal"
     private const val KEY_PAUSE_TIMEOUT = "pause_timeout"
     private const val KEY_ANNUAL_GOAL = "annual_goal"
+    private const val KEY_ANNUAL_ENABLED = "annual_goal_enabled"
     private const val KEY_LAST_WEEKLY = "last_weekly_report"
 
     const val THEME_SYSTEM = 0
@@ -142,6 +143,12 @@ object Prefs {
     fun lastWeeklyReport(context: Context): String = p(context).getString(KEY_LAST_WEEKLY, "").orEmpty()
     fun setLastWeeklyReport(context: Context, v: String) {
         p(context).edit().putString(KEY_LAST_WEEKLY, v).apply()
+    }
+
+    /** 是否启用年度目标环，默认关 */
+    fun annualGoalEnabled(context: Context): Boolean = p(context).getBoolean(KEY_ANNUAL_ENABLED, false)
+    fun setAnnualGoalEnabled(context: Context, v: Boolean) {
+        p(context).edit().putBoolean(KEY_ANNUAL_ENABLED, v).apply()
     }
 
     /** 年度目标（小时），默认 500 */

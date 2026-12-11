@@ -66,6 +66,8 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
     var pomoMinutes by remember { mutableIntStateOf(Prefs.pomoMinutes(context)) }
     var breakMinutes by remember { mutableIntStateOf(Prefs.breakMinutes(context)) }
     var pauseTimeout by remember { mutableIntStateOf(Prefs.pauseTimeout(context)) }
+    var annualEnabled by remember { mutableStateOf(Prefs.annualGoalEnabled(context)) }
+    var annualGoalHours by remember { mutableIntStateOf(Prefs.annualGoal(context)) }
     var categories by remember { mutableStateOf<List<Category>>(emptyList()) }
     var newName by remember { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
@@ -95,6 +97,11 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
             Text("设置", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Ink.Text)
             Spacer(Modifier.height(16.dp))
 
+            GlassCard(Modifier.fillMaxWidth()) {
+                SettingRow("成就", "看看拿到了多少") { showAchievements = true }
+            }
+
+            Spacer(Modifier.height(12.dp))
             GlassCard(Modifier.fillMaxWidth()) {
                 SectionTitle("计时")
                 SettingRow(
@@ -131,6 +138,34 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                     ) { v ->
                         breakMinutes = v
                         Prefs.setBreakMinutes(context, v)
+                    }
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("年度目标", fontSize = 14.sp, color = Ink.Text, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(
+                        checked = annualEnabled,
+                        onCheckedChange = {
+                            annualEnabled = it
+                            Prefs.setAnnualGoalEnabled(context, it)
+                        }
+                    )
+                }
+                if (annualEnabled) {
+                    SettingRow("目标时长", "$annualGoalHours 小时") {
+                        wheel = WheelConfig(
+                            title = "今年想学多少小时",
+                            values = (50..1000 step 50).toList(),
+                            initialIndex = ((annualGoalHours / 50) - 1).coerceIn(0, 18),
+                            suffix = "小时"
+                        ) { v ->
+                            annualGoalHours = v
+                            Prefs.setAnnualGoal(context, v)
+                        }
                     }
                 }
             }
@@ -191,10 +226,6 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
-            GlassCard(Modifier.fillMaxWidth()) {
-                SettingRow("成就", "看看拿到了多少") { showAchievements = true }
-            }
 
             Spacer(Modifier.height(12.dp))
             GlassCard(Modifier.fillMaxWidth()) {

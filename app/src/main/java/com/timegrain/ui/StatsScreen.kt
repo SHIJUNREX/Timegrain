@@ -117,25 +117,47 @@ fun StatsScreen() {
             Spacer(Modifier.height(10.dp))
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val goalMs = annualGoalHours * 3_600_000L
+                    // 目标按已过天数折算：年中开始用也不会被全年目标压垮
+                    val cal = java.util.Calendar.getInstance()
+                    val dayOfYear = cal.get(java.util.Calendar.DAY_OF_YEAR)
+                    val daysInYear = cal.getActualMaximum(java.util.Calendar.DAY_OF_YEAR)
+                    val effectiveGoalHours = (annualGoalHours.toLong() * dayOfYear / daysInYear).coerceAtLeast(1L)
+                    val goalMs = effectiveGoalHours * 3_600_000L
                     val progress = if (goalMs > 0) (yearTotal.toFloat() / goalMs).coerceIn(0f, 1f) else 0f
-                    YearRing(progress)
-                    Spacer(Modifier.width(14.dp))
+                    if (Prefs.annualGoalEnabled(context)) {
+                        YearRing(progress)
+                        Spacer(Modifier.width(14.dp))
+                    }
                     Column(Modifier.weight(1f)) {
                         Text("今年累计", fontSize = 12.sp, color = Ink.TextSub)
                         Spacer(Modifier.height(4.dp))
-                        Text(
-                            "${TimeUtils.formatDuration(yearTotal)} / $annualGoalHours 小时",
-                            fontSize = 15.sp,
-                            color = Ink.Text,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "历史总计 ${TimeUtils.formatDuration(totalAll)}",
-                            fontSize = 11.sp,
-                            color = Ink.Cyan
-                        )
+                        if (Prefs.annualGoalEnabled(context)) {
+                            Text(
+                                "${TimeUtils.formatDuration(yearTotal)} / $effectiveGoalHours 小时",
+                                fontSize = 15.sp,
+                                color = Ink.Text,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "按已过 $dayOfYear 天折算 · 历史 ${TimeUtils.formatDuration(totalAll)}",
+                                fontSize = 11.sp,
+                                color = Ink.Cyan
+                            )
+                        } else {
+                            Text(
+                                TimeUtils.formatDuration(yearTotal),
+                                fontSize = 22.sp,
+                                color = Ink.Text,
+                                fontWeight = FontWeight.Light
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "历史总计 ${TimeUtils.formatDuration(totalAll)}",
+                                fontSize = 11.sp,
+                                color = Ink.Cyan
+                            )
+                        }
                     }
                 }
                 val milestone = milestoneOf(totalAll)
