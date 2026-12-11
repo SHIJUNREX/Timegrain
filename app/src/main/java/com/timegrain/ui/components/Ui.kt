@@ -116,17 +116,17 @@ fun GlassCard(
                     )
                 )
         )
-        // 冰面顶光带
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.45f)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(edgeLight.copy(alpha = if (isDark) 0.08f else 0.05f), Color.Transparent)
-                    )
-                )
-        )
+        // 冰面顶光带：用 Canvas 画，不参与布局测量（否则会把卡片撑高）
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            val h = size.height * 0.45f
+            drawRect(
+                brush = Brush.verticalGradient(
+                    listOf(edgeLight.copy(alpha = if (isDark) 0.08f else 0.05f), Color.Transparent),
+                    endY = h
+                ),
+                size = androidx.compose.ui.geometry.Size(size.width, h)
+            )
+        }
         // 内容
         Column(Modifier.padding(16.dp), content = content)
         // 冰块棱边：深色上亮下暗，浅色用极淡冷灰

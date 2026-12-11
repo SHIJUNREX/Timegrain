@@ -75,7 +75,6 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
 
     // 弹窗状态
     var wheel by remember { mutableStateOf<WheelConfig?>(null) }
-    var input by remember { mutableStateOf<InputConfig?>(null) }
 
     LaunchedEffect(reloadKey) {
         categories = repo.categories()
@@ -111,19 +110,6 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                         Prefs.setDailyGoal(context, dailyGoal)
                     }
                 }
-                SettingRow(
-                    "暂停自动结束",
-                    if (pauseTimeout == 0) "不自动" else "$pauseTimeout 分钟"
-                ) {
-                    input = InputConfig(
-                        title = "暂停超过多少分钟自动结束",
-                        initial = pauseTimeout,
-                        suffix = "分钟（0 表示不自动）"
-                    ) { v ->
-                        pauseTimeout = v
-                        Prefs.setPauseTimeout(context, v)
-                    }
-                }
                 SettingRow("专注时长", "$pomoMinutes 分钟") {
                     wheel = WheelConfig(
                         title = "一轮专注多久",
@@ -145,6 +131,46 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                         breakMinutes = v
                         Prefs.setBreakMinutes(context, v)
                     }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            GlassCard(Modifier.fillMaxWidth()) {
+                SectionTitle("暂停")
+                Spacer(Modifier.height(6.dp))
+                Text("暂停超过多久自动结束（0 表示不自动）", fontSize = 12.sp, color = Ink.TextSub)
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    var pauseText by remember { mutableStateOf(if (pauseTimeout == 0) "0" else pauseTimeout.toString()) }
+                    Box(
+                        Modifier
+                            .width(92.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Ink.CardHi)
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        BasicTextField(
+                            value = pauseText,
+                            onValueChange = { v ->
+                                val clean = v.filter { it.isDigit() }.take(3)
+                                pauseText = clean
+                                val n = clean.toIntOrNull() ?: 0
+                                pauseTimeout = n.coerceIn(0, 999)
+                                Prefs.setPauseTimeout(context, pauseTimeout)
+                            },
+                            textStyle = TextStyle(color = Ink.Text, fontSize = 15.sp),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            decorationBox = { inner ->
+                                if (pauseText.isEmpty()) {
+                                    Text("0", fontSize = 15.sp, color = Ink.TextDim)
+                                }
+                                inner()
+                            }
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text("分钟", fontSize = 13.sp, color = Ink.TextSub)
                 }
             }
 
@@ -303,9 +329,6 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
         wheel?.let { cfg ->
             WheelDialog(cfg, onDismiss = { wheel = null })
         }
-        input?.let { cfg ->
-            NumberInputDialog(cfg, onDismiss = { input = null })
-        }
     }
 }
 
@@ -313,13 +336,6 @@ private data class WheelConfig(
     val title: String,
     val values: List<Int>,
     val initialIndex: Int,
-    val suffix: String,
-    val onConfirm: (Int) -> Unit
-)
-
-private data class InputConfig(
-    val title: String,
-    val initial: Int,
     val suffix: String,
     val onConfirm: (Int) -> Unit
 )
@@ -392,72 +408,7 @@ private fun WheelDialog(cfg: WheelConfig, onDismiss: () -> Unit) {
     }
 }
 
-/** 数字输入弹窗 */
-@Composable
-private fun NumberInputDialog(cfg: InputConfig, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf(cfg.initial.toString()) }
-    Dialog(onDismissRequest = onDismiss) {
-        GlassCard(Modifier.fillMaxWidth()) {
-            Text(cfg.title, fontSize = 15.sp, color = Ink.Text, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(10.dp))
-            Text(cfg.suffix, fontSize = 11.sp, color = Ink.TextDim)
-            Spacer(Modifier.height(10.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Ink.CardHi)
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
-            ) {
-                BasicTextField(
-                    value = text,
-                    onValueChange = { v -> text = v.filter { it.isDigit() }.take(3) },
-                    textStyle = TextStyle(color = Ink.Text, fontSize = 18.sp),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    decorationBox = { inner ->
-                        if (text.isEmpty()) {
-                            Text("输入分钟数", fontSize = 15.sp, color = Ink.TextDim)
-                        }
-                        inner()
-                    }
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Row {
-                BouncyClickable(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Ink.CardHi)
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("取消", color = Ink.TextSub, fontSize = 13.sp)
-                    }
-                }
-                Spacer(Modifier.width(10.dp))
-                BouncyClickable(onClick = {
-                    val v = text.toIntOrNull()?.coerceIn(0, 999) ?: cfg.initial
-                    cfg.onConfirm(v)
-                    onDismiss()
-                }, modifier = Modifier.weight(1f)) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Ink.Cyan)
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("确定", color = Color(0xFF1E1E2E), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        }
-    }
-}
+
 
 @Composable
 private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
