@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.timegrain.data.Category
+import com.timegrain.data.Prefs
 import com.timegrain.data.Session
 import com.timegrain.data.TimeRepository
 import com.timegrain.data.TimeUtils
@@ -66,6 +68,7 @@ fun StatsScreen() {
     var categories by remember { mutableStateOf<List<Category>>(emptyList()) }
     var byCat by remember { mutableStateOf<Map<Long, Long>>(emptyMap()) }
     var totalAll by remember { mutableLongStateOf(0L) }
+    var annualGoalHours by remember { mutableIntStateOf(Prefs.annualGoal(context)) }
     var todaySessions by remember { mutableStateOf<List<Session>>(emptyList()) }
     val monthLabel = remember {
         val c = java.util.Calendar.getInstance()
@@ -89,6 +92,7 @@ fun StatsScreen() {
         yearTotal = heat.values.sum()
         monthHeat = repo.monthHeat()
         totalAll = repo.totalAllTime()
+        annualGoalHours = Prefs.annualGoal(context)
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -113,22 +117,23 @@ fun StatsScreen() {
             Spacer(Modifier.height(10.dp))
             GlassCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val goalMs = annualGoalHours * 3_600_000L
+                    val progress = if (goalMs > 0) (yearTotal.toFloat() / goalMs).coerceIn(0f, 1f) else 0f
+                    YearRing(progress)
+                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text("今年累计", fontSize = 12.sp, color = Ink.TextSub)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            TimeUtils.formatDuration(yearTotal),
-                            fontSize = 22.sp,
+                            "${TimeUtils.formatDuration(yearTotal)} / $annualGoalHours 小时",
+                            fontSize = 15.sp,
                             color = Ink.Text,
-                            fontWeight = FontWeight.Light
+                            fontWeight = FontWeight.Medium
                         )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("历史总计", fontSize = 12.sp, color = Ink.TextSub)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            TimeUtils.formatDuration(totalAll),
-                            fontSize = 14.sp,
+                            "历史总计 ${TimeUtils.formatDuration(totalAll)}",
+                            fontSize = 11.sp,
                             color = Ink.Cyan
                         )
                     }
@@ -426,5 +431,41 @@ private fun MonthCalendar(heat: Map<Int, Long>) {
             }
             Spacer(Modifier.height(4.dp))
         }
+    }
+}
+
+
+/** 年度目标环 */
+@Composable
+private fun YearRing(progress: Float) {
+    val track = Ink.CardHi
+    val accent = Ink.Cyan
+    Box(Modifier.size(66.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = size.minDimension * 0.10f
+            val radius = (size.minDimension - stroke) / 2f
+            val center = Offset(size.width / 2f, size.height / 2f)
+            drawCircle(
+                color = track,
+                radius = radius,
+                center = center,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke)
+            )
+            drawArc(
+                color = accent,
+                startAngle = -90f,
+                sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                useCenter = false,
+                topLeft = Offset(center.x - radius, center.y - radius),
+                size = androidx.compose.ui.geometry.Size(radius * 2, radius * 2),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            )
+        }
+        Text(
+            "${(progress * 100).toInt()}%",
+            fontSize = 12.sp,
+            color = accent,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }

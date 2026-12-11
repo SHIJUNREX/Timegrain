@@ -75,6 +75,7 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
 
     // 弹窗状态
     var wheel by remember { mutableStateOf<WheelConfig?>(null) }
+    var showAchievements by remember { mutableStateOf(false) }
 
     LaunchedEffect(reloadKey) {
         categories = repo.categories()
@@ -188,6 +189,11 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                         Prefs.setDefaultMode(context, TimerMode.POMODORO)
                     }
                 }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            GlassCard(Modifier.fillMaxWidth()) {
+                SettingRow("成就", "看看拿到了多少") { showAchievements = true }
             }
 
             Spacer(Modifier.height(12.dp))
@@ -328,6 +334,9 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
 
         wheel?.let { cfg ->
             WheelDialog(cfg, onDismiss = { wheel = null })
+        }
+        if (showAchievements) {
+            AchievementDialog(onDismiss = { showAchievements = false })
         }
     }
 }

@@ -151,6 +151,53 @@ class TimeRepository private constructor(context: Context) {
         return map
     }
 
+    /** 生成本周周报：和上周比、最佳日、最投入的分类 */
+    suspend fun weeklyReport(): WeeklyReport {
+        val cal = java.util.Calendar.getInstance()
+        cal.firstDayOfWeek = java.util.Calendar.MONDAY
+        cal.set(java.util.Calendar.DAY_OF_WEEK, java.util.Calendar.MONDAY)
+        cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+        cal.set(java.util.Calendar.MINUTE, 0)
+        cal.set(java.util.Calendar.SECOND, 0)
+        cal.set(java.util.Calendar.MILLISECOND, 0)
+        val weekStart = cal.timeInMillis
+        val now = System.currentTimeMillis()
+        val lastWeekStart = weekStart - 7L * 24 * 3600 * 1000
+
+        val thisWeek = sessionDao.range(weekStart, now)
+        val lastWeek = sessionDao.range(lastWeekStart, weekStart)
+
+        // 本周每天
+        val dayMap = HashMap<Int, Long>()
+        val cal2 = java.util.Calendar.getInstance()
+        thisWeek.forEach { s ->
+            cal2.timeInMillis = s.startMillis
+            val d = cal2.get(java.util.Calendar.DAY_OF_WEEK)
+            dayMap[d] = (dayMap[d] ?: 0L) + s.durationMillis
+        }
+        val bestEntry = dayMap.maxByOrNull { it.value }
+        val weekNames = arrayOf("周日", "周一", "周二", "周三", "周四", "周五", "周六")
+        val bestDayLabel = bestEntry?.let { weekNames[it.key - 1] } ?: "—"
+        val bestDayMillis = bestEntry?.value ?: 0L
+
+        // 最投入的分类
+        val catTotals = thisWeek.groupBy { it.categoryId }
+            .mapValues { e -> e.value.sumOf { it.durationMillis } }
+        val topCat = catTotals.maxByOrNull { it.value }
+        val catName = topCat?.let { e -> categories().find { it.id == e.key }?.name } ?: "—"
+        val catMillis = topCat?.value ?: 0L
+
+        return WeeklyReport(
+            thisWeekMillis = thisWeek.sumOf { it.durationMillis },
+            lastWeekMillis = lastWeek.sumOf { it.durationMillis },
+            activeDays = dayMap.size,
+            bestDayLabel = bestDayLabel,
+            bestDayMillis = bestDayMillis,
+            topCategoryName = catName,
+            topCategoryMillis = catMillis
+        )
+    }
+
     /** 连续打卡天数（截至今天，或昨天） */
     suspend fun streak(): Int {
         val days = HashSet<String>()

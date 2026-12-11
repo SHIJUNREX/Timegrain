@@ -102,6 +102,8 @@ object Prefs {
     private const val KEY_BREAK_MINUTES = "break_minutes"
     private const val KEY_DAILY_GOAL = "daily_goal"
     private const val KEY_PAUSE_TIMEOUT = "pause_timeout"
+    private const val KEY_ANNUAL_GOAL = "annual_goal"
+    private const val KEY_LAST_WEEKLY = "last_weekly_report"
 
     const val THEME_SYSTEM = 0
     const val THEME_DARK = 1
@@ -134,6 +136,18 @@ object Prefs {
     fun dailyGoal(context: Context): Int = p(context).getInt(KEY_DAILY_GOAL, 120)
     fun setDailyGoal(context: Context, v: Int) {
         p(context).edit().putInt(KEY_DAILY_GOAL, v).apply()
+    }
+
+    /** 上次弹出周报的周标识，如 2026-W50 */
+    fun lastWeeklyReport(context: Context): String = p(context).getString(KEY_LAST_WEEKLY, "").orEmpty()
+    fun setLastWeeklyReport(context: Context, v: String) {
+        p(context).edit().putString(KEY_LAST_WEEKLY, v).apply()
+    }
+
+    /** 年度目标（小时），默认 500 */
+    fun annualGoal(context: Context): Int = p(context).getInt(KEY_ANNUAL_GOAL, 500)
+    fun setAnnualGoal(context: Context, v: Int) {
+        p(context).edit().putInt(KEY_ANNUAL_GOAL, v).apply()
     }
 
     /** 暂停超过多少分钟自动结束，0 表示不自动结束 */

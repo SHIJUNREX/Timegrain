@@ -39,3 +39,15 @@ data class RangeSummary(
 
 /** 热力图单日数据 */
 data class HeatDay(val dayOfYear: Int, val millis: Long)
+
+
+/** 周报数据 */
+data class WeeklyReport(
+    val thisWeekMillis: Long,
+    val lastWeekMillis: Long,
+    val activeDays: Int,
+    val bestDayLabel: String,
+    val bestDayMillis: Long,
+    val topCategoryName: String,
+    val topCategoryMillis: Long
+)

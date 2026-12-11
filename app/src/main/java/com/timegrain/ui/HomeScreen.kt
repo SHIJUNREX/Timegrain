@@ -40,6 +40,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.timegrain.data.Category
 import com.timegrain.data.Prefs
 import com.timegrain.data.TimeRepository
@@ -67,6 +68,7 @@ fun HomeScreen() {
     var streak by remember { mutableIntStateOf(0) }
     var goalMinutes by remember { mutableIntStateOf(Prefs.dailyGoal(context)) }
     var reward by remember { mutableStateOf<Long?>(null) }
+    var weekly by remember { mutableStateOf<com.timegrain.data.WeeklyReport?>(null) }
     val timerScale by animateFloatAsState(
         targetValue = if (reward != null) 1.045f else 1f,
         animationSpec = spring(dampingRatio = 0.32f, stiffness = Spring.StiffnessMediumLow),
@@ -88,6 +90,18 @@ fun HomeScreen() {
         todayTotal = repo.todayTotal()
         streak = repo.streak()
         goalMinutes = Prefs.dailyGoal(context)
+
+        // 周日且本周没弹过 → 弹周报
+        runCatching {
+            val cal = java.util.Calendar.getInstance()
+            if (cal.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SUNDAY) {
+                val key = "${cal.get(java.util.Calendar.YEAR)}-W${cal.get(java.util.Calendar.WEEK_OF_YEAR)}"
+                if (Prefs.lastWeeklyReport(context) != key) {
+                    weekly = repo.weeklyReport()
+                    Prefs.setLastWeeklyReport(context, key)
+                }
+            }
+        }
     }
 
     val runningCat = categories.find { it.id == running?.categoryId }
@@ -459,4 +473,67 @@ private fun ElapsedClock(startMillis: Long, color: Color) {
         fontWeight = FontWeight.Light,
         style = TextStyle(fontFeatureSettings = "tnum")
     )
+}
+
+
+/** 周报弹卡 */
+@Composable
+private fun WeeklyDialog(report: com.timegrain.data.WeeklyReport, onDismiss: () -> Unit) {
+    val diff = report.thisWeekMillis - report.lastWeekMillis
+    Dialog(onDismissRequest = onDismiss) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text("本周小结", fontSize = 16.sp, color = Ink.Text, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(2.dp))
+            Text("这一周，你的努力", fontSize = 11.sp, color = Ink.TextDim)
+            Spacer(Modifier.height(14.dp))
+            Text(
+                TimeUtils.formatDuration(report.thisWeekMillis),
+                fontSize = 30.sp,
+                color = Ink.Cyan,
+                fontWeight = FontWeight.Light
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                when {
+                    report.lastWeekMillis <= 0L -> "上周没有记录，这是新的开始"
+                    diff > 0 -> "比上周多 ${TimeUtils.formatDuration(diff)}"
+                    diff < 0 -> "比上周少 ${TimeUtils.formatDuration(-diff)}"
+                    else -> "和上周持平"
+                },
+                fontSize = 12.sp,
+                color = if (diff > 0) Ink.Green else Ink.TextSub
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text("最投入的日子", fontSize = 11.sp, color = Ink.TextDim)
+                    Spacer(Modifier.height(3.dp))
+                    Text(report.bestDayLabel, fontSize = 14.sp, color = Ink.Text)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("活跃天数", fontSize = 11.sp, color = Ink.TextDim)
+                    Spacer(Modifier.height(3.dp))
+                    Text("${report.activeDays} 天", fontSize = 14.sp, color = Ink.Text)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("主攻", fontSize = 11.sp, color = Ink.TextDim)
+                    Spacer(Modifier.height(3.dp))
+                    Text(report.topCategoryName, fontSize = 14.sp, color = Ink.Text)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            BouncyClickable(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Ink.Cyan)
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("知道了", color = Color(0xFF1E1E2E), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
 }
