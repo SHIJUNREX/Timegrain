@@ -395,7 +395,7 @@ private fun MonthCalendar(heat: Map<Int, Long>) {
                                     )
                                     if (v > 0L) {
                                         Text(
-                                            "${v / 60_000L} 分",
+                                            if (v < 60_000L) "<1 分" else "${v / 60_000L} 分",
                                             color = Color(0xFF1E1E2E).copy(alpha = 0.75f),
                                             fontSize = 7.sp
                                         )

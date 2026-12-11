@@ -50,18 +50,32 @@ class TimeRepository private constructor(context: Context) {
         endMillis: Long,
         mode: Int,
         note: String = ""
-    ): Long = sessionDao.insert(
-        Session(
-            categoryId = categoryId,
-            startMillis = startMillis,
-            endMillis = endMillis,
-            durationMillis = (endMillis - startMillis).coerceAtLeast(0L),
-            mode = mode,
-            note = note
+    ): Long {
+        invalidateStatsCache()
+        return sessionDao.insert(
+            Session(
+                categoryId = categoryId,
+                startMillis = startMillis,
+                endMillis = endMillis,
+                durationMillis = (endMillis - startMillis).coerceAtLeast(0L),
+                mode = mode,
+                note = note
+            )
         )
-    )
+    }
 
-    suspend fun deleteSession(id: Long) = sessionDao.deleteById(id)
+    /** 数据变了就把热力图/月历的缓存丢掉，别让统计页显示旧数 */
+    private fun invalidateStatsCache() {
+        cachedHeat = null
+        cachedHeatAt = 0L
+        cachedMonthHeat = null
+        cachedMonthHeatAt = 0L
+    }
+
+    suspend fun deleteSession(id: Long) {
+        invalidateStatsCache()
+        sessionDao.deleteById(id)
+    }
 
     suspend fun sessionsBetween(from: Long, to: Long): List<Session> =
         sessionDao.range(from, to)
