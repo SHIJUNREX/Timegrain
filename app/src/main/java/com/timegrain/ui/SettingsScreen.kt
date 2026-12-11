@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
     val context = LocalContext.current
-    val repo = remember { TimeRepository(context) }
+    val repo = remember { TimeRepository.get(context) }
     val scope = rememberCoroutineScope()
 
     var defaultMode by remember { mutableIntStateOf(Prefs.defaultMode(context)) }

@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeScreen() {
     val context = LocalContext.current
-    val repo = remember { TimeRepository(context) }
+    val repo = remember { TimeRepository.get(context) }
     val scope = rememberCoroutineScope()
 
     var categories by remember { mutableStateOf<List<Category>>(emptyList()) }

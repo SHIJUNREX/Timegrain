@@ -48,7 +48,7 @@ import java.util.Locale
 @Composable
 fun RecordsScreen() {
     val context = LocalContext.current
-    val repo = remember { TimeRepository(context) }
+    val repo = remember { TimeRepository.get(context) }
     val scope = rememberCoroutineScope()
 
     var records by remember { mutableStateOf<List<Session>>(emptyList()) }

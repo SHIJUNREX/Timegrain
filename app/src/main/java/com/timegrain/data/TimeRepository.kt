@@ -6,7 +6,17 @@ import kotlinx.coroutines.flow.Flow
 /**
  * 数据仓库：所有读写都经过这里，界面层不直接碰数据库。
  */
-class TimeRepository(context: Context) {
+class TimeRepository private constructor(context: Context) {
+
+    companion object {
+        @Volatile
+        private var INSTANCE: TimeRepository? = null
+
+        fun get(context: Context): TimeRepository =
+            INSTANCE ?: synchronized(this) {
+                INSTANCE ?: TimeRepository(context.applicationContext).also { INSTANCE = it }
+            }
+    }
     private val db = AppDatabase.get(context)
     private val categoryDao = db.categoryDao()
     private val sessionDao = db.sessionDao()
@@ -72,8 +82,22 @@ class TimeRepository(context: Context) {
         return sessionDao.range(from, now).sumOf { it.durationMillis }
     }
 
-    /** 今年每一天的累计时长（按年中第几天索引） */
+    private var cachedHeat: Map<Int, Long>? = null
+    private var cachedHeatAt = 0L
+    private var cachedMonthHeat: Map<Int, Long>? = null
+    private var cachedMonthHeatAt = 0L
+
+    /** 今年每一天的累计时长（按年中第几天索引），10 分钟内复用 */
     suspend fun yearHeat(): Map<Int, Long> {
+        val now = System.currentTimeMillis()
+        cachedHeat?.let { if (now - cachedHeatAt < 10 * 60_000L) return it }
+        val result = computeYearHeat()
+        cachedHeat = result
+        cachedHeatAt = now
+        return result
+    }
+
+    private suspend fun computeYearHeat(): Map<Int, Long> {
         val from = TimeUtils.startOfYear()
         val now = System.currentTimeMillis()
         val sessions = sessionDao.range(from, now)
@@ -87,8 +111,17 @@ class TimeRepository(context: Context) {
         return map
     }
 
-    /** 本月每天的累计时长（按月中第几天索引） */
+    /** 本月每天的累计时长（按月中第几天索引），10 分钟内复用 */
     suspend fun monthHeat(): Map<Int, Long> {
+        val now = System.currentTimeMillis()
+        cachedMonthHeat?.let { if (now - cachedMonthHeatAt < 10 * 60_000L) return it }
+        val result = computeMonthHeat()
+        cachedMonthHeat = result
+        cachedMonthHeatAt = now
+        return result
+    }
+
+    private suspend fun computeMonthHeat(): Map<Int, Long> {
         val from = TimeUtils.startOfMonth()
         val now = System.currentTimeMillis()
         val sessions = sessionDao.range(from, now)
@@ -132,9 +165,11 @@ class TimeRepository(context: Context) {
         return streak
     }
 
-    /** 累计总时长（用于里程碑） */
+    /** 累计总时长（用于里程碑），不扫 1970 到现在 */
     suspend fun totalAllTime(): Long {
-        val from = 0L
+        val cal = java.util.Calendar.getInstance()
+        cal.add(java.util.Calendar.YEAR, -5)
+        val from = cal.timeInMillis
         val now = System.currentTimeMillis()
         return sessionDao.range(from, now).sumOf { it.durationMillis }
     }

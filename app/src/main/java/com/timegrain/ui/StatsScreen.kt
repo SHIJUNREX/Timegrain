@@ -52,7 +52,7 @@ import java.util.Calendar
 @Composable
 fun StatsScreen() {
     val context = LocalContext.current
-    val repo = remember { TimeRepository(context) }
+    val repo = remember { TimeRepository.get(context) }
 
     var today by remember { mutableLongStateOf(0L) }
     var week by remember { mutableLongStateOf(0L) }
@@ -69,17 +69,22 @@ fun StatsScreen() {
         "${c.get(java.util.Calendar.YEAR)} 年 ${c.get(java.util.Calendar.MONTH) + 1} 月"
     }
 
+    // 先出汇总卡片，图表数据稍后算
     LaunchedEffect(Unit) {
         today = repo.todayTotal()
         week = repo.weekTotal()
         month = repo.monthTotal()
-        heat = repo.yearHeat()
-        yearTotal = heat.values.sum()
-        monthHeat = repo.monthHeat()
         categories = repo.categories()
         todaySessions = repo.todaySessions()
         byCat = todaySessions.groupBy { it.categoryId }
             .mapValues { e -> e.value.sumOf { it.durationMillis } }
+    }
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(120)
+        heat = repo.yearHeat()
+        yearTotal = heat.values.sum()
+        monthHeat = repo.monthHeat()
         totalAll = repo.totalAllTime()
     }
 
