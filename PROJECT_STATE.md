@@ -10,7 +10,7 @@
 - 平台：Android，Kotlin + Jetpack Compose
 - 仓库：https://github.com/SHIJUNREX/Timegrain
 - 账号：**SHIJUNREX**（用户的 GitHub 账号，不是别人的）
-- 当前有未推送的本地提交，见下方「上传 GitHub」
+- 当前本地与远程同步（v1.1 已推）
 
 ## 当前重心
 
@@ -176,7 +176,13 @@ app/src/main/java/com/timegrain/
 
 ## 已知的小问题（可以改进）
 
-1. 成就解锁没有即时提示（要进成就页看）
-2. 周报只有周日打开 App 才弹，周日没开就错过了
-3. 成就页是全屏 Dialog，不是独立页面（返回键可关）
-4. 年度环的「历史总计」在关闭开关时不显示（只显示今年）
+1. **成就解锁没有即时提示**：`AchievementScreen.kt` 只有定义列表和打开时才算的
+   `achievementStats()`，**没有任何「已解锁」的持久化记录**。所以现在不仅不提示，
+   连「哪个是刚解锁的」都无法判断。要做提示，得先加解锁记录（Prefs 或 Room）。
+2. **番茄钟到点没有 App 内反馈**：只有 `TimerService` 发通知。用户盯着首页时，
+   大数字会继续往上走，不会告诉「这一轮完成了」。和成就提示是同一类问题——缺即时反馈。
+3. **服务里的自动结算绕过 UI**：暂停超时自动结束是在 `TimerService` 里直接
+   `addSession` 的，不走 `HomeScreen.stopTimer`。所以做成就提示/反馈时，
+   后台这条路也得能触发，不能只在 UI 里加。
+4. 周报只有周日打开 App 才弹，周日没开就错过了
+5. 成就页是全屏 Dialog，不是独立页面（返回键可关）
