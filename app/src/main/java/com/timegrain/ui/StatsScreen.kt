@@ -69,6 +69,7 @@ fun StatsScreen() {
     var byCat by remember { mutableStateOf<Map<Long, Long>>(emptyMap()) }
     var totalAll by remember { mutableLongStateOf(0L) }
     var annualGoalHours by remember { mutableIntStateOf(Prefs.annualGoal(context)) }
+    var dailyGoalMin by remember { mutableIntStateOf(Prefs.dailyGoal(context)) }
     var todaySessions by remember { mutableStateOf<List<Session>>(emptyList()) }
     val monthLabel = remember {
         val c = java.util.Calendar.getInstance()
@@ -93,6 +94,7 @@ fun StatsScreen() {
         monthHeat = repo.monthHeat()
         totalAll = repo.totalAllTime()
         annualGoalHours = Prefs.annualGoal(context)
+        dailyGoalMin = Prefs.dailyGoal(context)
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -122,7 +124,7 @@ fun StatsScreen() {
                     val dayOfYear = cal.get(java.util.Calendar.DAY_OF_YEAR)
                     val daysInYear = cal.getActualMaximum(java.util.Calendar.DAY_OF_YEAR)
                     val remainingDays = (daysInYear - dayOfYear + 1).coerceAtLeast(1)
-                    val dailyGoalMin = Prefs.dailyGoal(context)
+
                     val effectiveGoalHours = (remainingDays.toLong() * dailyGoalMin / 60).coerceAtLeast(1L)
                     val goalMs = effectiveGoalHours * 3_600_000L
                     val progress = if (goalMs > 0) (yearTotal.toFloat() / goalMs).coerceIn(0f, 1f) else 0f

@@ -51,3 +51,12 @@ data class WeeklyReport(
     val topCategoryName: String,
     val topCategoryMillis: Long
 )
+
+
+/** 成就统计，一次查询算完 */
+data class AchievementStats(
+    val totalMillis: Long,
+    val streak: Int,
+    val maxDayMillis: Long,
+    val sessionCount: Int
+)

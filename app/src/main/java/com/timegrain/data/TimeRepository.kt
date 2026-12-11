@@ -151,6 +151,38 @@ class TimeRepository private constructor(context: Context) {
         return map
     }
 
+    /** 成就统计：一次全量查询算完，避免三次扫描 */
+    suspend fun achievementStats(): AchievementStats {
+        val sessions = sessionDao.range(0L, System.currentTimeMillis())
+        val total = sessions.sumOf { it.durationMillis }
+        val dayMap = HashMap<String, Long>()
+        sessions.forEach { s ->
+            val k = TimeUtils.dateKey(s.startMillis)
+            dayMap[k] = (dayMap[k] ?: 0L) + s.durationMillis
+        }
+        val maxDay = dayMap.values.maxOrNull() ?: 0L
+        var streak = 0
+        val cal = java.util.Calendar.getInstance()
+        while (true) {
+            val key = TimeUtils.dateKey(cal.timeInMillis)
+            if (dayMap.containsKey(key)) {
+                streak++
+                cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+            } else {
+                if (streak == 0) {
+                    cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+                    if (dayMap.containsKey(TimeUtils.dateKey(cal.timeInMillis))) {
+                        streak++
+                        cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+                        continue
+                    }
+                }
+                break
+            }
+        }
+        return AchievementStats(total, streak, maxDay, sessions.size)
+    }
+
     /** 生成本周周报：和上周比、最佳日、最投入的分类 */
     suspend fun weeklyReport(): WeeklyReport {
         val cal = java.util.Calendar.getInstance()

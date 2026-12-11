@@ -33,18 +33,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.timegrain.data.AchievementStats
 import com.timegrain.data.TimeRepository
 import com.timegrain.data.TimeUtils
 import com.timegrain.ui.components.BouncyClickable
 import com.timegrain.ui.components.GlassCard
 import com.timegrain.ui.theme.Ink
-
-data class AchievementStats(
-    val totalMillis: Long,
-    val streak: Int,
-    val maxDayMillis: Long,
-    val sessionCount: Int
-)
 
 data class AchievementDef(
     val id: String,
@@ -76,16 +70,7 @@ fun AchievementDialog(onDismiss: () -> Unit) {
     var stats by remember { mutableStateOf<AchievementStats?>(null) }
 
     LaunchedEffect(Unit) {
-        runCatching {
-            val total = repo.totalAllTime()
-            val streak = repo.streak()
-            val sessions = repo.sessionsBetween(0L, System.currentTimeMillis())
-            val maxDay = sessions.groupBy {
-                val c = java.util.Calendar.getInstance().apply { timeInMillis = it.startMillis }
-                "${c.get(java.util.Calendar.YEAR)}-${c.get(java.util.Calendar.DAY_OF_YEAR)}"
-            }.maxOfOrNull { e -> e.value.sumOf { it.durationMillis } } ?: 0L
-            stats = AchievementStats(total, streak, maxDay, sessions.size)
-        }
+        runCatching { stats = repo.achievementStats() }
     }
 
     val s = stats
