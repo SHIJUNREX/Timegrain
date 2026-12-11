@@ -105,19 +105,44 @@ fun HomeScreen() {
         TimerService.start(context)
     }
 
+    fun pauseTimer() {
+        TimerState.pause(context)
+        running = TimerState.snapshot(context)
+        TimerService.start(context)
+    }
+
+    fun resumeTimer() {
+        TimerState.resume(context)
+        running = TimerState.snapshot(context)
+        TimerService.start(context)
+    }
+
     fun stopTimer() {
         val snap = running ?: return
-        val end = System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        val effective = if (snap.paused) {
+            (snap.pausedAt - snap.startMillis - snap.pauseAccum).coerceAtLeast(0L)
+        } else {
+            (now - snap.startMillis - snap.pauseAccum).coerceAtLeast(0L)
+        }
+        val pauseTotal = snap.pauseAccum +
+            if (snap.paused) (now - snap.pausedAt).coerceAtLeast(0L) else 0L
         running = null
         TimerState.stop(context)
         TimerService.stop(context)
-        val spent = (end - snap.startMillis).coerceAtLeast(0L)
-        reward = spent
+        reward = effective
         scope.launch {
-            repo.addSession(snap.categoryId, snap.startMillis, end, snap.mode)
+            repo.addSession(
+                snap.categoryId,
+                snap.startMillis,
+                snap.startMillis + effective,
+                snap.mode,
+                "",
+                pauseTotal
+            )
             todayTotal = repo.todayTotal()
             streak = repo.streak()
-            kotlinx.coroutines.delay(1400)
+            kotlinx.coroutines.delay(900)
             reward = null
         }
     }
@@ -242,7 +267,17 @@ fun HomeScreen() {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Spacer(Modifier.height(8.dp))
-                        if (running != null) {
+                        if (running != null && running!!.paused) {
+                            // 暂停时冻结在暂停那一刻的时长
+                            val frozen = (running!!.pausedAt - running!!.startMillis - running!!.pauseAccum).coerceAtLeast(0L)
+                            Text(
+                                text = TimeUtils.formatClock(frozen),
+                                fontSize = 56.sp,
+                                color = Ink.TextDim,
+                                fontWeight = FontWeight.Light,
+                                style = TextStyle(fontFeatureSettings = "tnum")
+                            )
+                        } else if (running != null) {
                             // 计时中的卡片突出显示
                             ElapsedClock(running!!.startMillis, Ink.Cyan)
                         } else if (reward != null) {
@@ -265,6 +300,7 @@ fun HomeScreen() {
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = when {
+                                running != null && running!!.paused -> "已暂停"
                                 running != null && running!!.mode == TimerMode.POMODORO ->
                                     "${runningCat?.name ?: ""} · 番茄 ${running!!.pomoMinutes} 分"
                                 running != null -> runningCat?.name ?: ""
@@ -326,24 +362,48 @@ fun HomeScreen() {
             }
 
             Spacer(Modifier.height(22.dp))
-            BouncyClickable(
-                onClick = { if (running != null) stopTimer() else startTimer() },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(if (running != null) Ink.Red else Ink.Cyan)
-                        .padding(vertical = 16.dp),
-                    contentAlignment = Alignment.Center
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (running != null) {
+                    BouncyClickable(
+                        onClick = { if (running!!.paused) resumeTimer() else pauseTimer() },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(26.dp))
+                                .background(Ink.CardHi)
+                                .padding(vertical = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (running!!.paused) "继续" else "暂停",
+                                color = Ink.Text,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+                BouncyClickable(
+                    onClick = { if (running != null) stopTimer() else startTimer() },
+                    modifier = Modifier.weight(if (running != null) 1.4f else 1f)
                 ) {
-                    Text(
-                        text = if (running != null) "结束计时" else "开始计时",
-                        color = Color(0xFF1E1E2E),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(if (running != null) Ink.Red else Ink.Cyan)
+                            .padding(vertical = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (running != null) "结束" else "开始计时",
+                            color = Color(0xFF1E1E2E),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(24.dp))

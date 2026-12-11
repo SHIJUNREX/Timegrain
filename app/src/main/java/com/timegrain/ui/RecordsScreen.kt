@@ -152,7 +152,13 @@ fun RecordsScreen() {
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    fmt.format(Date(s.startMillis)),
+                                    buildString {
+                                        append(fmt.format(Date(s.startMillis)))
+                                        if (s.pauseMillis > 0) {
+                                            append(" · 含暂停 ")
+                                            append(TimeUtils.formatDuration(s.pauseMillis))
+                                        }
+                                    },
                                     fontSize = 10.sp,
                                     color = Ink.TextDim
                                 )

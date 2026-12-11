@@ -32,6 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -307,20 +310,26 @@ private fun DayTimeline(sessions: List<Session>, categories: List<Category>) {
     ) {
         val w = size.width
         val h = size.height
-        drawRoundRect(color = bg, size = Size(w, h), cornerRadius = CornerRadius(h / 2))
-        val pad = 2.5f
-        sessions.forEach { s ->
-            val startFrac = ((s.startMillis - dayStart).coerceIn(0L, 86_400_000L)).toFloat() / 86_400_000f
-            val durFrac = (s.durationMillis.toFloat() / 86_400_000f).coerceAtLeast(0.002f)
-            val x = (startFrac * w).coerceIn(0f, w)
-            val bw = (durFrac * w).coerceAtLeast(6f).coerceAtMost(w - x)
-            if (bw > pad * 2) {
-                drawRoundRect(
-                    color = palette[s.categoryId] ?: fallback,
-                    topLeft = Offset(x + pad, pad),
-                    size = Size(bw - pad * 2, h - pad * 2),
-                    cornerRadius = CornerRadius((h - pad * 2) / 2f)
-                )
+        // 背景圆角路径，后面的条全部裁剪在里面，绝不会露出
+        val bgPath = Path().apply {
+            addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(h / 2f)))
+        }
+        drawPath(bgPath, bg)
+        clipPath(bgPath) {
+            val pad = 1.5f
+            sessions.forEach { s ->
+                val startFrac = ((s.startMillis - dayStart).coerceIn(0L, 86_400_000L)).toFloat() / 86_400_000f
+                val durFrac = (s.durationMillis.toFloat() / 86_400_000f).coerceAtLeast(0.001f)
+                val x = (startFrac * w).coerceIn(0f, w)
+                val bw = (durFrac * w).coerceAtLeast(4f).coerceAtMost(w - x)
+                if (bw > 0f) {
+                    drawRoundRect(
+                        color = palette[s.categoryId] ?: fallback,
+                        topLeft = Offset(x, pad),
+                        size = Size(bw, h - pad * 2),
+                        cornerRadius = CornerRadius(2f)
+                    )
+                }
             }
         }
     }

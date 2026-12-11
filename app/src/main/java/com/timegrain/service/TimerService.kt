@@ -14,6 +14,8 @@ import com.timegrain.MainActivity
 import com.timegrain.R
 import com.timegrain.data.TimeUtils
 import com.timegrain.data.TimerMode
+import com.timegrain.data.TimeRepository
+import com.timegrain.data.Prefs
 import com.timegrain.data.TimerState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,21 +65,46 @@ class TimerService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        startForeground(ID_TIMER, buildTimerNotification(snap.categoryId, 0L))
+        startForeground(ID_TIMER, buildTimerNotification(0L, paused = snap.paused, pausedFor = 0L))
         pomoNotified = false
         if (loop?.isActive != true) {
             loop = scope.launch {
                 while (isActive) {
                     val s = TimerState.snapshot(this@TimerService) ?: break
-                    val elapsed = (System.currentTimeMillis() - s.startMillis).coerceAtLeast(0L)
-                    if (s.mode == TimerMode.POMODORO && !pomoNotified) {
-                        val target = s.pomoMinutes * 60_000L
-                        if (elapsed >= target) {
-                            pomoNotified = true
-                            notifyBreak(s.breakMinutes)
+                    val now = System.currentTimeMillis()
+                    if (s.paused) {
+                        val pausedFor = (now - s.pausedAt).coerceAtLeast(0L)
+                        val timeoutMin = Prefs.pauseTimeout(this@TimerService)
+                        if (timeoutMin > 0 && pausedFor > timeoutMin * 60_000L) {
+                            // 暂停太久，自动结束并结算已过的时间
+                            val effective = (s.pausedAt - s.startMillis - s.pauseAccum).coerceAtLeast(0L)
+                            val pauseTotal = s.pauseAccum + pausedFor
+                            runCatching {
+                                TimeRepository.get(applicationContext).addSession(
+                                    s.categoryId,
+                                    s.startMillis,
+                                    s.startMillis + effective,
+                                    s.mode,
+                                    "",
+                                    pauseTotal
+                                )
+                            }
+                            TimerState.stop(this@TimerService)
+                            notifyAutoStop()
+                            break
                         }
+                        updateTimerNotification(s.categoryId, pausedFor, paused = true)
+                    } else {
+                        val elapsed = (now - s.startMillis - s.pauseAccum).coerceAtLeast(0L)
+                        if (s.mode == TimerMode.POMODORO && !pomoNotified) {
+                            val target = s.pomoMinutes * 60_000L
+                            if (elapsed >= target) {
+                                pomoNotified = true
+                                notifyBreak(s.breakMinutes)
+                            }
+                        }
+                        updateTimerNotification(s.categoryId, elapsed, paused = false)
                     }
-                    updateTimerNotification(s.categoryId, elapsed)
                     delay(15_000L)
                 }
                 stopSelf()
@@ -116,10 +143,12 @@ class TimerService : Service() {
         )
     }
 
-    private fun buildTimerNotification(categoryId: Long, elapsed: Long): Notification {
+    private fun buildTimerNotification(elapsed: Long, paused: Boolean, pausedFor: Long): Notification {
+        val title = if (paused) "已暂停" else "计时中"
+        val text = if (paused) "暂停了 ${TimeUtils.formatDuration(pausedFor)}，记得回来" else TimeUtils.formatClock(elapsed)
         return NotificationCompat.Builder(this, CHANNEL_TIMER)
-            .setContentTitle("计时中")
-            .setContentText(TimeUtils.formatClock(elapsed))
+            .setContentTitle(title)
+            .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_menu_recent_history)
             .setContentIntent(contentIntent())
             .setOngoing(true)
@@ -129,9 +158,20 @@ class TimerService : Service() {
             .build()
     }
 
-    private fun updateTimerNotification(categoryId: Long, elapsed: Long) {
+    private fun updateTimerNotification(categoryId: Long, elapsed: Long, paused: Boolean = false) {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.notify(ID_TIMER, buildTimerNotification(categoryId, elapsed))
+        nm.notify(ID_TIMER, buildTimerNotification(elapsed, paused, elapsed))
+    }
+
+    private fun notifyAutoStop() {
+        val builder = NotificationCompat.Builder(this, CHANNEL_POMO)
+            .setContentTitle("计时结束了")
+            .setContentText("暂停太久，已自动结算")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentIntent(contentIntent())
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        getSystemService(NotificationManager::class.java).notify(2003, builder.build())
     }
 
     private fun notifyBreak(breakMinutes: Int) {

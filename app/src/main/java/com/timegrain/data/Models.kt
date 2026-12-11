@@ -20,7 +20,8 @@ data class Session(
     val endMillis: Long,
     val durationMillis: Long,
     val mode: Int = 0,
-    val note: String = ""
+    val note: String = "",
+    val pauseMillis: Long = 0
 )
 
 /** 计时模式 */

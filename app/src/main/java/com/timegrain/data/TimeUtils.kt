@@ -101,6 +101,7 @@ object Prefs {
     private const val KEY_THEME = "theme_mode"
     private const val KEY_BREAK_MINUTES = "break_minutes"
     private const val KEY_DAILY_GOAL = "daily_goal"
+    private const val KEY_PAUSE_TIMEOUT = "pause_timeout"
 
     const val THEME_SYSTEM = 0
     const val THEME_DARK = 1
@@ -133,5 +134,11 @@ object Prefs {
     fun dailyGoal(context: Context): Int = p(context).getInt(KEY_DAILY_GOAL, 120)
     fun setDailyGoal(context: Context, v: Int) {
         p(context).edit().putInt(KEY_DAILY_GOAL, v).apply()
+    }
+
+    /** 暂停超过多少分钟自动结束，0 表示不自动结束 */
+    fun pauseTimeout(context: Context): Int = p(context).getInt(KEY_PAUSE_TIMEOUT, 10)
+    fun setPauseTimeout(context: Context, v: Int) {
+        p(context).edit().putInt(KEY_PAUSE_TIMEOUT, v).apply()
     }
 }

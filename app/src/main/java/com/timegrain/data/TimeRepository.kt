@@ -49,7 +49,8 @@ class TimeRepository private constructor(context: Context) {
         startMillis: Long,
         endMillis: Long,
         mode: Int,
-        note: String = ""
+        note: String = "",
+        pauseMillis: Long = 0L
     ): Long {
         invalidateStatsCache()
         return sessionDao.insert(
@@ -59,7 +60,8 @@ class TimeRepository private constructor(context: Context) {
                 endMillis = endMillis,
                 durationMillis = (endMillis - startMillis).coerceAtLeast(0L),
                 mode = mode,
-                note = note
+                note = note,
+                pauseMillis = pauseMillis
             )
         )
     }

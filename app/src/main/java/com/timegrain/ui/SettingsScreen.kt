@@ -60,6 +60,7 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
     var pomoMinutes by remember { mutableIntStateOf(Prefs.pomoMinutes(context)) }
     var breakMinutes by remember { mutableIntStateOf(Prefs.breakMinutes(context)) }
     var dailyGoal by remember { mutableIntStateOf(Prefs.dailyGoal(context)) }
+    var pauseTimeout by remember { mutableIntStateOf(Prefs.pauseTimeout(context)) }
     var categories by remember { mutableStateOf<List<Category>>(emptyList()) }
     var newName by remember { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
@@ -110,6 +111,22 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                     ChoiceChip("番茄钟", defaultMode == TimerMode.POMODORO) {
                         defaultMode = TimerMode.POMODORO
                         Prefs.setDefaultMode(context, TimerMode.POMODORO)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            GlassCard(Modifier.fillMaxWidth()) {
+                SectionTitle("暂停")
+                Spacer(Modifier.height(6.dp))
+                Text("暂停超过多久自动结束", fontSize = 12.sp, color = Ink.TextSub)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(5 to "5 分钟", 10 to "10 分钟", 30 to "30 分钟", 0 to "不自动").forEach { (m, label) ->
+                        ChoiceChip(label, pauseTimeout == m) {
+                            pauseTimeout = m
+                            Prefs.setPauseTimeout(context, m)
+                        }
                     }
                 }
             }
