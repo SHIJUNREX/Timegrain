@@ -308,17 +308,18 @@ private fun DayTimeline(sessions: List<Session>, categories: List<Category>) {
         val w = size.width
         val h = size.height
         drawRoundRect(color = bg, size = Size(w, h), cornerRadius = CornerRadius(h / 2))
+        val pad = 2.5f
         sessions.forEach { s ->
             val startFrac = ((s.startMillis - dayStart).coerceIn(0L, 86_400_000L)).toFloat() / 86_400_000f
             val durFrac = (s.durationMillis.toFloat() / 86_400_000f).coerceAtLeast(0.002f)
-            val x = startFrac * w
-            val bw = (durFrac * w).coerceAtLeast(3f).coerceAtMost(w - x)
-            if (bw > 0f) {
+            val x = (startFrac * w).coerceIn(0f, w)
+            val bw = (durFrac * w).coerceAtLeast(6f).coerceAtMost(w - x)
+            if (bw > pad * 2) {
                 drawRoundRect(
                     color = palette[s.categoryId] ?: fallback,
-                    topLeft = Offset(x, 0f),
-                    size = Size(bw, h),
-                    cornerRadius = CornerRadius(2f)
+                    topLeft = Offset(x + pad, pad),
+                    size = Size(bw - pad * 2, h - pad * 2),
+                    cornerRadius = CornerRadius((h - pad * 2) / 2f)
                 )
             }
         }

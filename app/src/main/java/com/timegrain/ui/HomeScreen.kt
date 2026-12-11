@@ -117,7 +117,7 @@ fun HomeScreen() {
             repo.addSession(snap.categoryId, snap.startMillis, end, snap.mode)
             todayTotal = repo.todayTotal()
             streak = repo.streak()
-            kotlinx.coroutines.delay(2400)
+            kotlinx.coroutines.delay(1400)
             reward = null
         }
     }
