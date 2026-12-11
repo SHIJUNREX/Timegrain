@@ -1,8 +1,10 @@
 package com.timegrain.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,9 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -67,59 +70,67 @@ fun RecordsScreen() {
             .take(200)
     }
 
-    val catMap = categories.associateBy { it.id }
+    val catMap = remember(categories) { categories.associateBy { it.id } }
     val fmt = remember { SimpleDateFormat("M月d日 HH:mm", Locale.getDefault()) }
 
     Box(Modifier.fillMaxSize()) {
         AmbientGlow()
-        Column(
-            Modifier
+        LazyColumn(
+            modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 18.dp),
+            contentPadding = PaddingValues(bottom = 44.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Spacer(Modifier.height(14.dp))
-            Text("记录", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Ink.Text)
-            Text("每一笔都是你的努力", fontSize = 12.sp, color = Ink.TextSub)
-            Spacer(Modifier.height(16.dp))
+            item {
+                Column {
+                    Spacer(Modifier.height(14.dp))
+                    Text("记录", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Ink.Text)
+                    Text("每一笔都是你的努力", fontSize = 12.sp, color = Ink.TextSub)
+                    Spacer(Modifier.height(16.dp))
+                }
+            }
 
-            GlassCard(Modifier.fillMaxWidth()) {
-                Row {
-                    Column(Modifier.weight(1f)) {
-                        Text("本周", fontSize = 11.sp, color = Ink.TextSub)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            TimeUtils.formatDuration(weekTotal),
-                            fontSize = 16.sp,
-                            color = Ink.Text,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("本月", fontSize = 11.sp, color = Ink.TextSub)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            TimeUtils.formatDuration(monthTotal),
-                            fontSize = 16.sp,
-                            color = Ink.Text,
-                            fontWeight = FontWeight.Medium
-                        )
+            item {
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Row {
+                        Column(Modifier.weight(1f)) {
+                            Text("本周", fontSize = 11.sp, color = Ink.TextSub)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                TimeUtils.formatDuration(weekTotal),
+                                fontSize = 16.sp,
+                                color = Ink.Text,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("本月", fontSize = 11.sp, color = Ink.TextSub)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                TimeUtils.formatDuration(monthTotal),
+                                fontSize = 16.sp,
+                                color = Ink.Text,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
             if (records.isEmpty()) {
-                GlassCard(Modifier.fillMaxWidth()) {
-                    Text(
-                        "还没有记录。开始一次计时，这里就会出现。",
-                        fontSize = 13.sp,
-                        color = Ink.TextSub
-                    )
+                item {
+                    GlassCard(Modifier.fillMaxWidth()) {
+                        Text(
+                            "还没有记录。开始一次计时，这里就会出现。",
+                            fontSize = 13.sp,
+                            color = Ink.TextSub
+                        )
+                    }
                 }
             } else {
-                records.forEach { s ->
+                items(records, key = { it.id }) { s ->
                     val cat = catMap[s.categoryId]
                     val color = parseColor(cat?.colorHex ?: "#89B4FA")
                     GlassCard(Modifier.fillMaxWidth()) {
@@ -157,10 +168,8 @@ fun RecordsScreen() {
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
                 }
             }
-            Spacer(Modifier.height(24.dp))
         }
 
         confirmDelete?.let { s ->
@@ -183,7 +192,7 @@ private fun DeleteConfirm(onCancel: () -> Unit, onConfirm: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(androidx.compose.ui.graphics.Color(0x88000000))
+            .background(Color(0x88000000))
             .padding(28.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -215,7 +224,7 @@ private fun DeleteConfirm(onCancel: () -> Unit, onConfirm: () -> Unit) {
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("删除", color = androidx.compose.ui.graphics.Color(0xFF1E1E2E), fontSize = 13.sp)
+                        Text("删除", color = Color(0xFF1E1E2E), fontSize = 13.sp)
                     }
                 }
             }
