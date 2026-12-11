@@ -155,19 +155,7 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                         }
                     )
                 }
-                if (annualEnabled) {
-                    SettingRow("目标时长", "$annualGoalHours 小时") {
-                        wheel = WheelConfig(
-                            title = "今年想学多少小时",
-                            values = (50..1000 step 50).toList(),
-                            initialIndex = ((annualGoalHours / 50) - 1).coerceIn(0, 18),
-                            suffix = "小时"
-                        ) { v ->
-                            annualGoalHours = v
-                            Prefs.setAnnualGoal(context, v)
-                        }
-                    }
-                }
+
             }
 
             Spacer(Modifier.height(12.dp))
@@ -225,7 +213,6 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                     }
                 }
             }
-
 
             Spacer(Modifier.height(12.dp))
             GlassCard(Modifier.fillMaxWidth()) {
@@ -447,7 +434,6 @@ private fun WheelDialog(cfg: WheelConfig, onDismiss: () -> Unit) {
         }
     }
 }
-
 
 
 @Composable
