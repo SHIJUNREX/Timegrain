@@ -8,7 +8,9 @@
 学习/工作计时器，把时间变成看得见的积累。
 - 用户：SHIJUNREX 自用（不是商业项目）
 - 平台：Android，Kotlin + Jetpack Compose
-- 仓库：https://github.com/SHIJUNREX/Timegrain（**当前有未推送的本地提交**）
+- 仓库：https://github.com/SHIJUNREX/Timegrain
+- 账号：**SHIJUNREX**（用户的 GitHub 账号，不是别人的）
+- 当前有未推送的本地提交，见下方「上传 GitHub」
 
 ## 当前重心
 
@@ -54,6 +56,31 @@
 7. **README/截图压缩**：截图压到 440 宽，否则 GitHub 加载慢；改名可绕开 cami 缓存
 8. **别提交 `.kotlin/` 日志**：已在 .gitignore
 
+## 上传 GitHub（新会话必须会）
+
+用户账号：**SHIJUNREX**，仓库：`git@github.com:SHIJUNREX/Timegrain.git`
+
+**规则**：
+- **不要自动推**。等用户说「上传」再推。
+- 推送前先 `git status` 看有没有误提交的垃圾/敏感文件（签名、日志、临时文件）。
+- 不要 force push（除非用户明确要求）。
+
+**步骤**：
+```bash
+cd "D:/工作区A/TimeGrain"
+git remote -v          # 确认 origin = git@github.com:SHIJUNREX/Timegrain.git
+git status             # 确认没有 release.jks、.kotlin/、临时文件
+git add -A
+git commit -m "说明这次改了什么"
+git push
+```
+
+**认证**：SSH key 已配置在 `~/.ssh/id_ed25519`，`ssh -T git@github.com` 应显示
+`Hi SHIJUNREX!`。不用 token。
+
+**如果 GitHub 网页打不开**：SSH 通常仍然通，直接 `git push` 即可；仓库不存在时
+会报 `Repository not found`，需要用户先在网页建库。
+
 ## 技术栈与构建
 
 - Kotlin 2.0.21 / AGP 8.7.3 / Gradle 8.9 / JDK 17 / compileSdk 35 / minSdk 26
@@ -86,10 +113,10 @@ app/src/main/java/com/timegrain/
     └── components/          GlassCard、NumberWheel 等
 ```
 
-## 待办（用户提过但没做）
+## 待办（用户确认要做）
 
-- [ ] 周报：每周日总结推送（「本周 12 小时，比上周多 3 小时」）
-- [ ] 成就徽章：累计时长解锁，成就页
+- [ ] **周报**：形式是 **App 内弹卡**（不用通知栏推送），每周日总结
+- [ ] **成就系统**：要做，而且用户要求「不断尝试做得更好」——不是一次做完就完事
 - [ ] 桌面小组件：显示今日进度
 - [ ] 年度目标环
 - [ ] 分享卡片（社交激励）
@@ -100,8 +127,8 @@ app/src/main/java/com/timegrain/
 - 过度优化内存
 - 花哨的圆盘/旋钮（太重，改用滚轮）
 
-## 待定（问用户）
+## 已定（本轮确认）
 
-- 周报要以什么形式出现：通知 / 打开 App 弹卡 / 统计页一块？
-- 成就系统要不要做，还是先做周报？
-- 要不要上架应用商店（之前 ClockWise 讨论过，TimeGrain 没定）
+- 周报：**App 弹卡**，不推通知
+- 成就：**做**，持续迭代
+- 上架：**暂不考虑**（成本和时间相对高）
