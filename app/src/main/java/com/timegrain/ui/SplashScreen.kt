@@ -69,12 +69,13 @@ fun SplashScreen(onDone: () -> Unit) {
                 drawCoarseClock(center, maxR, scale = 0.28f + 0.72f * k, alpha = k)
             }
 
-            // 2. 细表盘：从一坨展开，展开完再开始转圈
+            // 2. 细表盘：从一坨展开，展开完再开始转圈；收尾时跟着水波一起淡出
             if (t >= T_FINE_START) {
                 val k = ((t - T_FINE_START) / (T_FINE_END - T_FINE_START)).coerceIn(0f, 1f)
-                val scale = 0.28f + 0.72f * k
-                val alpha = (0.55f + 0.45f * k).coerceIn(0f, 1f)
                 val spin = ((t - T_FINE_END) / (T_SPIN_END - T_FINE_END)).coerceIn(0f, 1f)
+                val fadeOut = ((t - T_SPIN_END) / (T_TOTAL - T_SPIN_END)).coerceIn(0f, 1f)
+                val scale = (0.28f + 0.72f * k) * (1f + 0.15f * fadeOut)
+                val alpha = ((0.55f + 0.45f * k) * (1f - fadeOut)).coerceIn(0f, 1f)
                 drawFineClock(center, maxR, scale, alpha, spin)
             }
 
