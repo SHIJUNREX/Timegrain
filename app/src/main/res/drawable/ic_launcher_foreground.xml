@@ -5,11 +5,11 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- 表盘 -->
+    <!-- 表盘：两个半圆拼成整圆，避免起点终点之间有缝 -->
     <path
         android:strokeColor="#9B8AF0"
         android:strokeWidth="7"
-        android:pathData="M54,28 A26,26 0 1,1 53.9,28" />
+        android:pathData="M54,28 a26,26 0 1,0 0,52 a26,26 0 1,0 0,-52" />
 
     <!-- 分针（指向 12 点） -->
     <path
