@@ -44,7 +44,7 @@
 
 ## 安装
 
-1. 到 [Releases](https://github.com/SHIJUNREX/Timegrain/releases) 下载 APK 安装（或直接用 `dist/TimeGrain-1.1.2.apk`）
+1. 到 [Releases](https://github.com/SHIJUNREX/Timegrain/releases) 下载 APK 安装（或直接用 `dist/TimeGrain-1.1.3.apk`）
 2. 打开直接开始计时
 3. 小米 / 澎湃 OS：应用管理 → TimeGrain → 省电策略「无限制」，否则计时通知可能被清掉
 
@@ -137,6 +137,13 @@ TimeGrain/
 配色的事本来能写一版，想想算了，直接说结果：睡了偏冷、起了偏暖，冷蓝配月亮、暖橙配太阳。
 
 ## 更新日志
+
+### 1.1.3
+
+- 修复 App 图标圆环顶部的小缺口
+- 启动动画：接住系统启动图那个粗紫时钟，缩成一坨、展开成细表盘，
+  指针转圈、表盘扫过、水波扩散，最后水波荡开、表盘一起淡化消失
+- 启动优化：主界面在闪屏期间就预加载好，进首页直接可用；闪屏期间拦截误触
 
 ### 1.1.2
 
