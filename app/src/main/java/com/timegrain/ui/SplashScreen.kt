@@ -28,16 +28,13 @@ import kotlin.math.sin
 /** 图标同款紫色，启动图到闪屏不变色 */
 private val SplashPurple = Color(0xFF9B8AF0)
 
-// 时间轴（毫秒）：粗表盘缩成一坨 → 展开成细表盘 → 细表盘转圈
+// 时间轴（毫秒）：细表盘从一坨展开 → 转圈
 private const val T_TOTAL = 1250f
-private const val T_COARSE_END = 110f
-private const val T_FINE_START = 100f
-private const val T_FINE_END = 220f
+private const val T_FINE_END = 160f
 private const val T_SPIN_END = 1250f
 
 /**
- * 启动动画：接住系统启动图的粗紫时钟，把它缩成一坨，
- * 再展开成细表盘，然后水位扩散、表盘扫过、指针转到位。
+ * 启动动画：细表盘从一坨展开，然后水波扩散、表盘扫过、指针转到位。
  */
 @Composable
 fun SplashScreen(onDone: () -> Unit) {
@@ -63,54 +60,14 @@ fun SplashScreen(onDone: () -> Unit) {
             val maxR = size.minDimension / 2f - 8.dp.toPx()
             val t = progress.value * T_TOTAL
 
-            // 1. 粗表盘：跟系统启动图那个粗时钟一个样，快速缩成一坨
-            if (t < T_COARSE_END + 30f) {
-                val k = (1f - t / T_COARSE_END).coerceIn(0f, 1f)
-                drawCoarseClock(center, maxR, scale = 0.28f + 0.72f * k, alpha = k)
-            }
-
-            // 2. 细表盘：从一坨展开，展开完再开始转圈
-            if (t >= T_FINE_START) {
-                val k = ((t - T_FINE_START) / (T_FINE_END - T_FINE_START)).coerceIn(0f, 1f)
-                val scale = 0.28f + 0.72f * k
-                val alpha = (0.55f + 0.45f * k).coerceIn(0f, 1f)
-                val spin = ((t - T_FINE_END) / (T_SPIN_END - T_FINE_END)).coerceIn(0f, 1f)
-                drawFineClock(center, maxR, scale, alpha, spin)
-            }
+            // 细表盘：从一坨展开，展开完再开始转圈
+            val k = (t / T_FINE_END).coerceIn(0f, 1f)
+            val scale = 0.30f + 0.70f * k
+            val alpha = (0.55f + 0.45f * k).coerceIn(0f, 1f)
+            val spin = ((t - T_FINE_END) / (T_SPIN_END - T_FINE_END)).coerceIn(0f, 1f)
+            drawFineClock(center, maxR, scale, alpha, spin)
         }
     }
-}
-
-/** 系统启动图同款的粗表盘 */
-private fun DrawScope.drawCoarseClock(center: Offset, maxR: Float, scale: Float, alpha: Float) {
-    val purple = SplashPurple.copy(alpha = alpha)
-    drawCircle(
-        color = purple,
-        radius = maxR * 0.88f * scale,
-        center = center,
-        style = Stroke(width = 14.dp.toPx() * scale)
-    )
-    // 分针指向 12 点
-    drawLine(
-        color = purple,
-        start = center,
-        end = center + Offset(0f, -maxR * 0.52f * scale),
-        strokeWidth = 5.dp.toPx() * scale,
-        cap = StrokeCap.Round
-    )
-    // 时针指向 4 点（标准角 30°）
-    val hourAngle = Math.toRadians(30.0)
-    drawLine(
-        color = purple,
-        start = center,
-        end = center + Offset(
-            cos(hourAngle).toFloat(),
-            sin(hourAngle).toFloat()
-        ) * (maxR * 0.36f * scale),
-        strokeWidth = 5.dp.toPx() * scale,
-        cap = StrokeCap.Round
-    )
-    drawCircle(purple, radius = 3.5.dp.toPx() * scale, center = center)
 }
 
 /** 细表盘：底圈 + 水波 + 高亮扫过 + 指针 */
