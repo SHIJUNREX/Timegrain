@@ -122,6 +122,7 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
     // 弹窗状态
     var wheel by remember { mutableStateOf<WheelConfig?>(null) }
     var showAchievements by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
 
     LaunchedEffect(reloadKey) {
         categories = repo.categories()
@@ -201,6 +202,7 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
 
             GlassCard(Modifier.fillMaxWidth()) {
                 SettingRow("成就", "看看拿到了多少") { showAchievements = true }
+                SettingRow("使用说明", "怎么用、权限说明") { showHelp = true }
             }
 
             Spacer(Modifier.height(12.dp))
@@ -520,6 +522,9 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
         }
         if (showAchievements) {
             AchievementDialog(onDismiss = { showAchievements = false })
+        }
+        if (showHelp) {
+            HelpDialog(onDismiss = { showHelp = false })
         }
         pendingImport?.let { text ->
             ImportConfirm(
