@@ -28,18 +28,17 @@ import kotlin.math.sin
 /** 图标同款紫色，启动图到闪屏不变色 */
 private val SplashPurple = Color(0xFF9B8AF0)
 
-// 时间轴（毫秒）：粗表盘缩成一坨 → 展开细表盘 → 指针转圈 → 表盘翻面 → 短停 → 淡化消失
-private const val T_TOTAL = 1780f
+// 时间轴（毫秒）：粗表盘缩成一坨 → 展开细表盘 → 指针转圈 → 表盘翻面 → 放大淡化
+private const val T_TOTAL = 1740f
 private const val T_COARSE_END = 110f
 private const val T_FINE_START = 100f
 private const val T_FINE_END = 220f
 private const val T_SPIN_END = 1220f
 private const val T_FLIP_END = 1460f
-private const val T_PAUSE_END = 1540f
 
 /**
  * 启动动画：粗紫时钟缩成一坨 → 展开成细表盘 → 指针转圈 →
- * 表盘翻面（自然减速）→ 短停 → 放大淡化消失。
+ * 表盘翻面 → 放大淡化（开头缓一下）。
  */
 @Composable
 fun SplashScreen(onDone: () -> Unit) {
@@ -63,7 +62,7 @@ fun SplashScreen(onDone: () -> Unit) {
             Modifier
                 .size(200.dp)
                 .graphicsLayer {
-                    // 翻面用缓出：转得快、结尾慢慢停下，不硬刹
+                    // 翻面用缓出：转得快、结尾慢慢停下
                     val t = progress.value * T_TOTAL
                     val raw = ((t - T_SPIN_END) / (T_FLIP_END - T_SPIN_END)).coerceIn(0f, 1f)
                     val eased = 1f - (1f - raw) * (1f - raw)
@@ -81,12 +80,12 @@ fun SplashScreen(onDone: () -> Unit) {
                 drawCoarseClock(center, maxR, scale = 0.28f + 0.72f * k, alpha = k)
             }
 
-            // 2. 细表盘：展开 → 转圈 → 短停 → 放大淡化
+            // 2. 细表盘：展开 → 转圈 → 翻完直接放大淡化
             if (t >= T_FINE_START) {
                 val k = ((t - T_FINE_START) / (T_FINE_END - T_FINE_START)).coerceIn(0f, 1f)
                 val spin = ((t - T_FINE_END) / (T_SPIN_END - T_FINE_END)).coerceIn(0f, 1f)
-                // 淡化用缓入：先稳一下再变淡，不会一停就闪没
-                val vanishRaw = ((t - T_PAUSE_END) / (T_TOTAL - T_PAUSE_END)).coerceIn(0f, 1f)
+                // 淡化用缓入：开头缓一下，再加速消失
+                val vanishRaw = ((t - T_FLIP_END) / (T_TOTAL - T_FLIP_END)).coerceIn(0f, 1f)
                 val vanish = vanishRaw * vanishRaw
                 val scale = (0.28f + 0.72f * k) * (1f + 0.5f * vanish)
                 val alpha = ((0.55f + 0.45f * k) * (1f - vanish)).coerceIn(0f, 1f)
