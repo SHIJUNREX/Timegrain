@@ -1,6 +1,6 @@
 <resources>
     <style name="Theme.TimeGrain" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#16161E</item>
+        <item name="android:windowBackground">#11111B</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
