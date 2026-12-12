@@ -9,12 +9,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.timegrain.data.Prefs
 import com.timegrain.ui.AppRoot
 import com.timegrain.ui.SplashScreen
@@ -40,16 +43,18 @@ class MainActivity : ComponentActivity() {
             TimeGrainTheme(darkTheme = dark) {
                 // 闪屏只播一次；转屏回来不再重播
                 var splashDone by rememberSaveable { mutableStateOf(false) }
-                if (!splashDone) {
-                    SplashScreen(onDone = { splashDone = true })
-                } else {
+                Box(Modifier.fillMaxSize()) {
+                    // 主界面先组合，闪屏期间就把数据加载好，结束时直接可用
                     AppRoot(
                         themeMode = themeMode,
                         onThemeChange = {
                             themeMode = it
-                            Prefs.setThemeMode(this, it)
+                            Prefs.setThemeMode(this@MainActivity, it)
                         }
                     )
+                    if (!splashDone) {
+                        SplashScreen(onDone = { splashDone = true })
+                    }
                 }
             }
         }
