@@ -1,6 +1,7 @@
 package com.timegrain.data
 
 import android.content.Context
+import androidx.room.withTransaction
 
 /**
  * 数据仓库：所有读写都经过这里，界面层不直接碰数据库。
@@ -224,4 +225,41 @@ class TimeRepository private constructor(context: Context) {
     suspend fun pausedCount(): Int = sessionDao.pausedCount()
 
     suspend fun pauseTotalMillis(): Long = sessionDao.pauseTotalMillis()
+
+    // ---------- 备份 / 恢复 ----------
+
+    suspend fun allCategoriesForBackup(): List<Category> = categoryDao.allIncludingArchived()
+
+    suspend fun allSessionsForBackup(): List<Session> = sessionDao.allSessions()
+
+    suspend fun allSleepForBackup(): List<SleepRecord> = sleepDao.allRecords()
+
+    /**
+     * 覆盖导入：清空学习记录和睡眠，按名字重建分类映射。
+     * sessions 里每项带着分类名，导入时映射到（可能新插入的）分类 id。
+     */
+    suspend fun importData(
+        categories: List<Category>,
+        sessions: List<Pair<String, Session>>,
+        sleeps: List<SleepRecord>
+    ) {
+        db.withTransaction {
+            sessionDao.clearAll()
+            sleepDao.clearAll()
+            val existing = categoryDao.all().associateBy { it.name }
+            val nameToId = HashMap<String, Long>()
+            categories.forEach { c ->
+                nameToId[c.name] = existing[c.name]?.id ?: categoryDao.insert(
+                    Category(name = c.name, colorHex = c.colorHex, sortOrder = c.sortOrder)
+                )
+            }
+            val fallback = nameToId.values.firstOrNull()
+                ?: categoryDao.insert(Category(name = "学习", colorHex = "#89B4FA", sortOrder = 0))
+            sessions.forEach { (name, s) ->
+                sessionDao.insert(s.copy(id = 0, categoryId = nameToId[name] ?: fallback))
+            }
+            sleeps.forEach { sleepDao.insert(it.copy(id = 0)) }
+        }
+        invalidateStatsCache()
+    }
 }

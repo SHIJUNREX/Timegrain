@@ -9,6 +9,9 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE archived = 0 ORDER BY sortOrder, id")
     suspend fun all(): List<Category>
 
+    @Query("SELECT * FROM categories ORDER BY id ASC")
+    suspend fun allIncludingArchived(): List<Category>
+
     @Query("SELECT COUNT(*) FROM categories")
     suspend fun count(): Int
 
@@ -75,6 +78,13 @@ interface SessionDao {
     @Query("SELECT COALESCE(SUM(durationMillis), 0) FROM sessions WHERE startMillis >= :from AND startMillis < :to")
     suspend fun sumBetween(from: Long, to: Long): Long
 
+    // 备份用
+    @Query("SELECT * FROM sessions ORDER BY id ASC")
+    suspend fun allSessions(): List<Session>
+
+    @Query("DELETE FROM sessions")
+    suspend fun clearAll()
+
     /** 「使用数据」用：番茄钟条数、有暂停的条数、暂停累计 */
     @Query("SELECT COUNT(*) FROM sessions WHERE mode = 1")
     suspend fun pomodoroCount(): Int
@@ -109,4 +119,11 @@ interface SleepDao {
 
     @Query("SELECT COALESCE(SUM(durationMillis), 0) FROM sleep_records")
     suspend fun totalMillis(): Long
+
+    // 备份用
+    @Query("SELECT * FROM sleep_records ORDER BY id ASC")
+    suspend fun allRecords(): List<SleepRecord>
+
+    @Query("DELETE FROM sleep_records")
+    suspend fun clearAll()
 }

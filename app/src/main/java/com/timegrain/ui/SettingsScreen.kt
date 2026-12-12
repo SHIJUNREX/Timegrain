@@ -3,6 +3,8 @@ package com.timegrain.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.timegrain.BuildConfig
 import com.timegrain.data.Achievements
+import com.timegrain.data.Backup
 import com.timegrain.data.Category
 import com.timegrain.data.CrashLogger
 import com.timegrain.data.Prefs
@@ -80,7 +83,41 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
     var copied by remember { mutableStateOf(false) }
     var usageBrief by remember { mutableStateOf("") }
     var usageText by remember { mutableStateOf("") }
+    var backupMsg by remember { mutableStateOf("") }
+    var pendingImport by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableStateOf(0) }
+
+    // 导出：系统文件选择器，不需要存储权限
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                val json = Backup.exportJson(context)
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(json.toByteArray(Charsets.UTF_8))
+                } ?: throw IllegalStateException("写不进这个位置")
+                "已导出备份，建议保存到网盘或电脑"
+            }.onSuccess { backupMsg = it }
+                .onFailure { backupMsg = "导出失败：${it.message}" }
+        }
+    }
+
+    // 导入：先读进来，确认后再覆盖
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use {
+                    it.readBytes().toString(Charsets.UTF_8)
+                } ?: throw IllegalStateException("读不到这个文件")
+            }.onSuccess { text -> pendingImport = text }
+                .onFailure { backupMsg = "读取失败：${it.message}" }
+        }
+    }
 
     // 弹窗状态
     var wheel by remember { mutableStateOf<WheelConfig?>(null) }
@@ -361,6 +398,53 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
 
             Spacer(Modifier.height(12.dp))
             GlassCard(Modifier.fillMaxWidth()) {
+                SectionTitle("数据备份", "换手机先导出")
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "导出一份 JSON，换手机或重装后选这个文件恢复。数据不经过任何服务器。",
+                    fontSize = 11.sp,
+                    color = Ink.TextSub
+                )
+                if (backupMsg.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(backupMsg, fontSize = 11.sp, color = Ink.Cyan)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BouncyClickable(onClick = {
+                        val name = "TimeGrain-备份-" +
+                            SimpleDateFormat("yyyyMMdd-HHmm").format(Date()) + ".json"
+                        exportLauncher.launch(name)
+                    }) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Ink.Cyan)
+                                .padding(horizontal = 16.dp, vertical = 9.dp)
+                        ) {
+                            Text(
+                                "导出备份",
+                                color = Color(0xFF1E1E2E),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    BouncyClickable(onClick = { importLauncher.launch(arrayOf("application/json")) }) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Ink.CardHi)
+                                .padding(horizontal = 16.dp, vertical = 9.dp)
+                        ) {
+                            Text("导入备份", color = Ink.TextSub, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            GlassCard(Modifier.fillMaxWidth()) {
                 SectionTitle("使用数据", "帮你改进 App")
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -436,6 +520,20 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
         }
         if (showAchievements) {
             AchievementDialog(onDismiss = { showAchievements = false })
+        }
+        pendingImport?.let { text ->
+            ImportConfirm(
+                onCancel = { pendingImport = null },
+                onConfirm = {
+                    pendingImport = null
+                    scope.launch {
+                        runCatching { Backup.importJson(context, text) }
+                            .onSuccess { backupMsg = it }
+                            .onFailure { backupMsg = "导入失败：${it.message}" }
+                        reloadKey++
+                    }
+                }
+            )
         }
     }
 }
@@ -532,6 +630,50 @@ private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
                 fontSize = 12.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
             )
+        }
+    }
+}
+
+/** 导入备份确认：会覆盖现有记录，必须先确认 */
+@Composable
+private fun ImportConfirm(onCancel: () -> Unit, onConfirm: () -> Unit) {
+    Dialog(onDismissRequest = onCancel) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text("恢复备份？", fontSize = 17.sp, color = Ink.Text, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "会先清空当前的学习记录和睡眠记录，再写入备份里的数据。分类会按名字合并。",
+                fontSize = 12.sp,
+                color = Ink.TextSub
+            )
+            Spacer(Modifier.height(16.dp))
+            Row {
+                BouncyClickable(onClick = onCancel, modifier = Modifier.weight(1f)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Ink.CardHi)
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("取消", color = Ink.TextSub, fontSize = 13.sp)
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                BouncyClickable(onClick = onConfirm, modifier = Modifier.weight(1f)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Ink.Cyan)
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("恢复", color = Color(0xFF1E1E2E), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
         }
     }
 }

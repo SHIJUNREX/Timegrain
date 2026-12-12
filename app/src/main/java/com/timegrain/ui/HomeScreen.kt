@@ -94,6 +94,9 @@ fun HomeScreen() {
         categories = repo.categories()
         if (selectedCat == 0L) selectedCat = categories.firstOrNull()?.id ?: 0L
         running = TimerState.snapshot(context)
+        // 进程被杀过的话服务也跟着没了，这里把服务拉回来：
+        // 不然界面显示在计时，番茄到点不会结算，暂停超时也不会触发
+        if (running != null) TimerService.start(context)
         todayTotal = repo.todayTotal()
         streak = repo.streak()
         goalMinutes = Prefs.dailyGoal(context)
