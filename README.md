@@ -42,9 +42,9 @@
 | --- | --- | --- |
 | ![首页](screenshots/home.png) | ![睡眠](screenshots/sleep.png) | ![统计](screenshots/stats.png) |
 
-| 记录 | 设置 | |
-| --- | --- | --- |
-| ![记录](screenshots/records.png) | ![设置](screenshots/settings.png) | |
+| 记录 | 设置 |
+| --- | --- |
+| ![记录](screenshots/records.png) | ![设置](screenshots/settings.png) |
 
 ## 权限
 
