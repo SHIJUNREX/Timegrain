@@ -28,8 +28,8 @@ import kotlin.math.sin
 /** 图标同款紫色，启动图到闪屏不变色 */
 private val SplashPurple = Color(0xFF9B8AF0)
 
-// 时间轴（毫秒）：粗表盘缩成一坨 → 展开成细表盘 → 细表盘转圈
-private const val T_TOTAL = 1250f
+// 时间轴（毫秒）：粗表盘缩成一坨 → 展开成细表盘 → 细表盘转圈 → 水波轻荡淡去
+private const val T_TOTAL = 1700f
 private const val T_COARSE_END = 110f
 private const val T_FINE_START = 100f
 private const val T_FINE_END = 220f
@@ -76,6 +76,28 @@ fun SplashScreen(onDone: () -> Unit) {
                 val alpha = (0.55f + 0.45f * k).coerceIn(0f, 1f)
                 val spin = ((t - T_FINE_END) / (T_SPIN_END - T_FINE_END)).coerceIn(0f, 1f)
                 drawFineClock(center, maxR, scale, alpha, spin)
+            }
+
+            // 3. 收尾：指针停下后，一道淡淡的水波向外荡开、淡去
+            if (t >= T_SPIN_END) {
+                val r = ((t - T_SPIN_END) / (T_TOTAL - T_SPIN_END)).coerceIn(0f, 1f)
+                if (r > 0f) {
+                    drawCircle(
+                        color = SplashPurple.copy(alpha = 0.30f * (1f - r)),
+                        radius = maxR * (0.95f + 0.60f * r),
+                        center = center,
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                    val r2 = ((r - 0.22f) / 0.78f).coerceIn(0f, 1f)
+                    if (r2 > 0f) {
+                        drawCircle(
+                            color = SplashPurple.copy(alpha = 0.22f * (1f - r2)),
+                            radius = maxR * (0.95f + 0.60f * r2),
+                            center = center,
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                    }
+                }
             }
         }
     }
