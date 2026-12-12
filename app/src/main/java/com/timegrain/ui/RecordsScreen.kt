@@ -158,6 +158,10 @@ fun RecordsScreen() {
                                             append(" · 含暂停 ")
                                             append(TimeUtils.formatDuration(s.pauseMillis))
                                         }
+                                        if (s.task.isNotBlank()) {
+                                            append(" · ")
+                                            append(s.task)
+                                        }
                                     },
                                     fontSize = 10.sp,
                                     color = Ink.TextDim

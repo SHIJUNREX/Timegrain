@@ -99,6 +99,24 @@ object Prefs {
     private const val KEY_AWARD_INIT = "award_baseline_done"
     private const val KEY_PENDING_AWARD = "pending_achievement_ids"
     private const val KEY_NOTIFY_ASKED = "notify_permission_asked"
+    private const val KEY_END_CAPTURE = "end_capture_enabled"
+    private const val KEY_ENERGY_SUMMARY = "energy_summary_enabled"
+
+    /** 计时结束后是否弹补记卡（状态 + 备注），默认开 */
+    fun endCaptureEnabled(context: Context): Boolean =
+        p(context).getBoolean(KEY_END_CAPTURE, true)
+
+    fun setEndCaptureEnabled(context: Context, v: Boolean) {
+        p(context).edit().putBoolean(KEY_END_CAPTURE, v).apply()
+    }
+
+    /** 统计页的状态总结句是否显示，默认开 */
+    fun energySummaryEnabled(context: Context): Boolean =
+        p(context).getBoolean(KEY_ENERGY_SUMMARY, true)
+
+    fun setEnergySummaryEnabled(context: Context, v: Boolean) {
+        p(context).edit().putBoolean(KEY_ENERGY_SUMMARY, v).apply()
+    }
     private const val KEY_SLEEP_START = "sleep_started_at"
 
     const val THEME_SYSTEM = 0

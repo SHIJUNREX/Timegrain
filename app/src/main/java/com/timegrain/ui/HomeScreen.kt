@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -77,6 +79,12 @@ fun HomeScreen() {
     var goalMinutes by remember { mutableIntStateOf(Prefs.dailyGoal(context)) }
     var reward by remember { mutableStateOf<Long?>(null) }
     var weekly by remember { mutableStateOf<com.timegrain.data.WeeklyReport?>(null) }
+    // 结束补记：这条记录的 id、卡片是否显示、备注、状态
+    var captureId by remember { mutableLongStateOf(0L) }
+    var showCapture by remember { mutableStateOf(false) }
+    var captureTask by remember { mutableStateOf("") }
+    var captureEnergy by remember { mutableIntStateOf(0) }
+    var captureMinutes by remember { mutableLongStateOf(0L) }
     // 刚解锁的成就，排队一张一张弹
     var unlockQueue by remember { mutableStateOf<List<AchievementDef>>(emptyList()) }
     val timerScale by animateFloatAsState(
@@ -166,12 +174,31 @@ fun HomeScreen() {
                 val pendingDefs = runCatching { AchievementTracker.consumePending(context) }
                     .getOrDefault(emptyList())
                 if (pendingDefs.isNotEmpty()) unlockQueue = unlockQueue + pendingDefs
+                // 后台自动收工的（番茄到点 / 暂停超时），回前台也弹补记卡。
+                // 只认两分钟内结束、且没评过分的那条，避免把很久以前的记录翻出来问
+                if (Prefs.endCaptureEnabled(context) && captureId == 0L && !showCapture) {
+                    val latest = runCatching { repo.latestSession() }.getOrNull()
+                    if (latest != null && latest.energy == 0 && latest.task.isBlank() &&
+                        System.currentTimeMillis() - latest.endMillis < 120_000L
+                    ) {
+                        captureId = latest.id
+                        captureMinutes = latest.durationMillis / 60_000L
+                        captureTask = ""
+                        captureEnergy = 0
+                        showCapture = true
+                    }
+                }
                 return@LaunchedEffect
             }
         }
     }
 
     fun doStartTimer() {
+        // 补记卡没处理就直接开始，算跳过
+        showCapture = false
+        captureId = 0L
+        captureTask = ""
+        captureEnergy = 0
         // 分类可能已经被删掉，回退到第一个可用的，别把记录挂到不存在的分类上
         val catId = selectedCat.takeIf { id -> categories.any { it.id == id } }
             ?: categories.firstOrNull()?.id ?: return
@@ -236,7 +263,7 @@ fun HomeScreen() {
         scope.launch {
             // 写库异常不该把界面协程带崩，失败就只丢这一笔
             runCatching {
-                repo.addSession(
+                val sid = repo.addSession(
                     snap.categoryId,
                     snap.startMillis,
                     snap.startMillis + effective,
@@ -248,10 +275,42 @@ fun HomeScreen() {
                 streak = repo.streak()
                 val fresh = AchievementTracker.detect(context)
                 if (fresh.isNotEmpty()) unlockQueue = unlockQueue + fresh
+                // 写成功了才弹补记卡
+                if (sid > 0L && Prefs.endCaptureEnabled(context)) {
+                    captureId = sid
+                    captureMinutes = effective / 60_000L
+                    captureTask = ""
+                    captureEnergy = 0
+                    showCapture = true
+                }
             }
             kotlinx.coroutines.delay(900)
             reward = null
         }
+    }
+
+    /** 提交补记：状态和备注写回刚才那条记录 */
+    fun submitCapture() {
+        val sid = captureId
+        val task = captureTask.trim()
+        val energy = captureEnergy
+        showCapture = false
+        captureId = 0L
+        captureTask = ""
+        captureEnergy = 0
+        if (sid > 0L) {
+            scope.launch {
+                runCatching { repo.updateSessionMeta(sid, energy, task) }
+            }
+        }
+    }
+
+    /** 跳过补记：记录保留，只是不写状态和备注 */
+    fun skipCapture() {
+        showCapture = false
+        captureId = 0L
+        captureTask = ""
+        captureEnergy = 0
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -420,6 +479,20 @@ fun HomeScreen() {
                         Spacer(Modifier.height(10.dp))
                     }
                 }
+            }
+
+            if (showCapture) {
+                Spacer(Modifier.height(12.dp))
+                CaptureCard(
+                    minutes = captureMinutes,
+                    task = captureTask,
+                    onTaskChange = { if (it.length <= 30) captureTask = it },
+                    energy = captureEnergy,
+                    onEnergy = { captureEnergy = it },
+                    canSubmit = captureEnergy > 0 || captureTask.isNotBlank(),
+                    onSubmit = { submitCapture() },
+                    onSkip = { skipCapture() }
+                )
             }
 
             Spacer(Modifier.height(12.dp))
@@ -701,6 +774,113 @@ private fun ExactAlarmPrompt(
                     ) {
                         Text("去允许", color = Color(0xFF1E1E2E), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
+                }
+            }
+        }
+    }
+}
+
+private val energyOptions = listOf(
+    1 to "😫 累",
+    2 to "😐 一般",
+    3 to "🙂 专注",
+    4 to "⚡ 爆棚"
+)
+
+/** 结束补记卡：备注和状态都可以不填，跳过就行 */
+@Composable
+private fun CaptureCard(
+    minutes: Long,
+    task: String,
+    onTaskChange: (String) -> Unit,
+    energy: Int,
+    onEnergy: (Int) -> Unit,
+    canSubmit: Boolean,
+    onSubmit: () -> Unit,
+    onSkip: () -> Unit
+) {
+    GlassCard(Modifier.fillMaxWidth()) {
+        Text(
+            if (minutes > 0) "刚记了 $minutes 分钟" else "刚记了一段",
+            fontSize = 14.sp,
+            color = Ink.Text,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(10.dp))
+        Text("刚才在做什么？（可选）", fontSize = 11.sp, color = Ink.TextSub)
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value = task,
+            onValueChange = onTaskChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text("比如：复习第三章", fontSize = 12.sp, color = Ink.TextDim) },
+            textStyle = TextStyle(fontSize = 13.sp, color = Ink.Text),
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Ink.Cyan.copy(alpha = 0.6f),
+                unfocusedBorderColor = Ink.CardHi,
+                focusedContainerColor = Ink.CardHi,
+                unfocusedContainerColor = Ink.CardHi,
+                cursorColor = Ink.Cyan
+            )
+        )
+        Spacer(Modifier.height(10.dp))
+        Text("现在状态？", fontSize = 11.sp, color = Ink.TextSub)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            energyOptions.forEach { (value, label) ->
+                val selected = energy == value
+                BouncyClickable(onClick = { onEnergy(value) }) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (selected) Ink.Cyan else Ink.CardHi)
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            label,
+                            fontSize = 11.sp,
+                            color = if (selected) Color(0xFF1E1E2E) else Ink.TextSub,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth()) {
+            BouncyClickable(onClick = onSkip, modifier = Modifier.weight(1f)) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Ink.CardHi)
+                        .padding(vertical = 11.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("跳过", color = Ink.TextSub, fontSize = 13.sp)
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            BouncyClickable(
+                onClick = { if (canSubmit) onSubmit() },
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (canSubmit) Ink.Cyan else Ink.CardHi)
+                        .padding(vertical = 11.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "记下",
+                        color = if (canSubmit) Color(0xFF1E1E2E) else Ink.TextDim,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }

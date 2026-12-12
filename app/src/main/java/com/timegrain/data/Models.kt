@@ -23,7 +23,11 @@ data class Session(
     val durationMillis: Long,
     val mode: Int = 0,
     val note: String = "",
-    val pauseMillis: Long = 0
+    val pauseMillis: Long = 0,
+    /** 结束时的自我状态：0=没评，1=累，2=一般，3=专注，4=爆棚 */
+    val energy: Int = 0,
+    /** 这段在做什么，可空 */
+    val task: String = ""
 )
 
 /** 计时模式 */
@@ -34,6 +38,9 @@ object TimerMode {
 
 /** SQL 按天汇总的结果，热力图/月历用 */
 data class DayTotal(val day: Int, val total: Long)
+
+/** 按小时汇总的状态：hour 0-23，avg 平均状态，count 样本数 */
+data class HourEnergy(val hour: Int, val avg: Double, val count: Int)
 
 /** 一条睡眠记录：入睡 → 起床。单独一张表，不混进学习记录 */
 @Entity(tableName = "sleep_records", indices = [Index("wakeMillis")])

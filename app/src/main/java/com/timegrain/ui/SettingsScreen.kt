@@ -119,6 +119,10 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
         }
     }
 
+    // 结束补记
+    var endCapture by remember { mutableStateOf(Prefs.endCaptureEnabled(context)) }
+    var energySummary by remember { mutableStateOf(Prefs.energySummaryEnabled(context)) }
+
     // 弹窗状态
     var wheel by remember { mutableStateOf<WheelConfig?>(null) }
     var showAchievements by remember { mutableStateOf(false) }
@@ -315,6 +319,40 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                         defaultMode = TimerMode.POMODORO
                         Prefs.setDefaultMode(context, TimerMode.POMODORO)
                     }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            GlassCard(Modifier.fillMaxWidth()) {
+                SectionTitle("结束补记", "记完顺手看一眼")
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "计时结束后弹一张小卡，可以顺手记「刚才在做什么」和当时状态。都可以跳过，关掉就完全不弹。",
+                    fontSize = 11.sp,
+                    color = Ink.TextSub
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("结束后补记", fontSize = 13.sp, color = Ink.Text)
+                    Spacer(Modifier.weight(1f))
+                    androidx.compose.material3.Switch(
+                        checked = endCapture,
+                        onCheckedChange = {
+                            endCapture = it
+                            Prefs.setEndCaptureEnabled(context, it)
+                        }
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("统计里的状态总结", fontSize = 13.sp, color = Ink.Text)
+                    Spacer(Modifier.weight(1f))
+                    androidx.compose.material3.Switch(
+                        checked = energySummary,
+                        onCheckedChange = {
+                            energySummary = it
+                            Prefs.setEnergySummaryEnabled(context, it)
+                        }
+                    )
                 }
             }
 

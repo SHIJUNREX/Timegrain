@@ -78,6 +78,22 @@ interface SessionDao {
     @Query("SELECT COALESCE(SUM(durationMillis), 0) FROM sessions WHERE startMillis >= :from AND startMillis < :to")
     suspend fun sumBetween(from: Long, to: Long): Long
 
+    // 结束补记
+    @Query("UPDATE sessions SET energy = :energy, task = :task WHERE id = :id")
+    suspend fun updateMeta(id: Long, energy: Int, task: String)
+
+    /** 最近一条记录，后台自动收工后用来补记 */
+    @Query("SELECT * FROM sessions ORDER BY id DESC LIMIT 1")
+    suspend fun latest(): Session?
+
+    /** 按小时平均状态，只算评过分的 */
+    @Query(
+        "SELECT CAST(strftime('%H', startMillis / 1000, 'unixepoch', 'localtime') AS INTEGER) AS hour, " +
+            "AVG(energy) AS avg, COUNT(*) AS \"count\" " +
+            "FROM sessions WHERE energy > 0 GROUP BY hour ORDER BY hour"
+    )
+    suspend fun energyByHour(): List<HourEnergy>
+
     // 备份用
     @Query("SELECT * FROM sessions ORDER BY id ASC")
     suspend fun allSessions(): List<Session>

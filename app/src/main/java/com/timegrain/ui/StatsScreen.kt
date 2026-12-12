@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.timegrain.data.Category
+import com.timegrain.data.HourEnergy
 import com.timegrain.data.Prefs
 import com.timegrain.data.Session
 import com.timegrain.data.SleepRecord
@@ -73,6 +74,8 @@ fun StatsScreen() {
     var dailyGoalMin by remember { mutableIntStateOf(Prefs.dailyGoal(context)) }
     var todaySessions by remember { mutableStateOf<List<Session>>(emptyList()) }
     var sleepList by remember { mutableStateOf<List<SleepRecord>>(emptyList()) }
+    var hourEnergy by remember { mutableStateOf<List<HourEnergy>>(emptyList()) }
+    var showEnergySummary by remember { mutableStateOf(Prefs.energySummaryEnabled(context)) }
     val monthLabel = remember {
         val c = java.util.Calendar.getInstance()
         "${c.get(java.util.Calendar.YEAR)} 年 ${c.get(java.util.Calendar.MONTH) + 1} 月"
@@ -97,6 +100,8 @@ fun StatsScreen() {
         totalAll = repo.totalAllTime()
         // 睡眠单独查，按起床日算归属，不混进学习统计
         sleepList = repo.sleepSince(TimeUtils.startOfDay(6))
+        hourEnergy = repo.energyByHour()
+        showEnergySummary = Prefs.energySummaryEnabled(context)
         annualGoalHours = Prefs.annualGoal(context)
         dailyGoalMin = Prefs.dailyGoal(context)
     }
@@ -224,6 +229,8 @@ fun StatsScreen() {
                 }
             }
 
+            Spacer(Modifier.height(12.dp))
+            EnergyCard(hourEnergy, showEnergySummary)
             Spacer(Modifier.height(12.dp))
             SleepSection(sleepList)
 
@@ -501,6 +508,83 @@ private fun YearRing(progress: Float) {
             fontWeight = FontWeight.SemiBold
         )
     }
+}
+
+/** 状态与时段：按小时看平均状态，样本少就先不画图 */
+@Composable
+private fun EnergyCard(data: List<HourEnergy>, showSummary: Boolean) {
+    val total = data.sumOf { it.count }
+    GlassCard(Modifier.fillMaxWidth()) {
+        SectionTitle("状态与时段", "按小时平均")
+        Spacer(Modifier.height(12.dp))
+        if (total < 10) {
+            Text(
+                "目前 $total 段有状态记录。计时结束后顺手标一下状态，记够 10 段就能看出你几点状态最好。",
+                fontSize = 11.sp,
+                color = Ink.TextSub
+            )
+        } else {
+            val byHour = remember(data) { data.associateBy { it.hour } }
+            val maxAvg = remember(data) { data.maxOf { it.avg }.coerceAtLeast(1.0) }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(82.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                for (h in 0..23) {
+                    val item = byHour[h]
+                    val barH = if (item != null) {
+                        (item.avg / maxAvg * 64.0).coerceAtLeast(4.0).toFloat()
+                    } else 2f
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .padding(horizontal = 1.dp),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(barH.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(if (item != null) Ink.Cyan.copy(alpha = 0.75f) else Ink.CardHi)
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth()) {
+                listOf("0", "6", "12", "18", "24").forEach { label ->
+                    Text(label, fontSize = 9.sp, color = Ink.TextDim, modifier = Modifier.weight(1f))
+                }
+            }
+            if (showSummary) {
+                bestHourRange(data)?.let { sentence ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(sentence, fontSize = 11.sp, color = Ink.TextSub)
+                }
+            }
+        }
+    }
+}
+
+/** 找连续三小时里平均状态最高的一段 */
+private fun bestHourRange(data: List<HourEnergy>): String? {
+    val byHour = data.associateBy { it.hour }
+    var bestStart = -1
+    var bestAvg = 0.0
+    for (start in 0..21) {
+        val hours = (start..start + 2).filter { byHour.containsKey(it) }
+        if (hours.size < 2) continue
+        val avg = hours.sumOf { byHour[it]!!.avg } / hours.size
+        if (avg > bestAvg) {
+            bestAvg = avg
+            bestStart = start
+        }
+    }
+    if (bestStart < 0) return null
+    return "你在 $bestStart–${bestStart + 2} 点之间状态最好。"
 }
 
 /** 睡眠区块：紫色单独一块，和学习时长分开看，方便调作息 */

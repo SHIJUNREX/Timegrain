@@ -226,6 +226,16 @@ class TimeRepository private constructor(context: Context) {
 
     suspend fun pauseTotalMillis(): Long = sessionDao.pauseTotalMillis()
 
+    // ---------- 结束补记 / 状态统计 ----------
+
+    suspend fun updateSessionMeta(id: Long, energy: Int, task: String) {
+        sessionDao.updateMeta(id, energy, task)
+    }
+
+    suspend fun latestSession(): Session? = sessionDao.latest()
+
+    suspend fun energyByHour(): List<HourEnergy> = sessionDao.energyByHour()
+
     // ---------- 备份 / 恢复 ----------
 
     suspend fun allCategoriesForBackup(): List<Category> = categoryDao.allIncludingArchived()

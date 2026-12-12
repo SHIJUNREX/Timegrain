@@ -48,6 +48,8 @@ object Backup {
                     .put("mode", s.mode)
                     .put("note", s.note)
                     .put("pauseMillis", s.pauseMillis)
+                    .put("energy", s.energy)
+                    .put("task", s.task)
             )
         }
         root.put("sessions", sesArr)
@@ -115,7 +117,9 @@ object Backup {
                 durationMillis = o.optLong("durationMillis"),
                 mode = o.optInt("mode", 0),
                 note = o.optString("note", ""),
-                pauseMillis = o.optLong("pauseMillis", 0)
+                pauseMillis = o.optLong("pauseMillis", 0),
+                energy = o.optInt("energy", 0),
+                task = o.optString("task", "")
             )
         }
 
