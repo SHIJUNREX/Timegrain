@@ -13,3 +13,6 @@ Thumbs.db
 /app/release.jks
 *.jks
 .kotlin/
+
+# 内部开发备忘，不公开
+PROJECT_STATE.md
