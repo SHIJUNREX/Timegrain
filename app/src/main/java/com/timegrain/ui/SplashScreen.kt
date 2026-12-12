@@ -29,15 +29,15 @@ import kotlin.math.sin
 /** 图标同款紫色，启动图到闪屏不变色 */
 private val SplashPurple = Color(0xFF9B8AF0)
 
-// 时间轴（毫秒）：细表盘展开 → 转圈 → 整体翻一圈
-private const val T_TOTAL = 1100f
-private const val T_FINE_END = 110f
-private const val T_SPIN_END = 730f
-private const val T_FLIP_END = 1080f
+// 时间轴（毫秒）：细表盘展开 → 指针转一圈 → 整个表盘翻两圈
+private const val T_TOTAL = 1050f
+private const val T_FINE_END = 90f
+private const val T_SPIN_END = 640f
+private const val T_FLIP_END = 1050f
 
 /**
  * 启动动画：细表盘从一坨展开，水波扩散、表盘扫过、指针转一圈，
- * 最后整个表盘翻一圈，进主界面。总时长约 1.1 秒。
+ * 最后整个表盘翻两圈，进主界面。总时长约 1 秒。
  */
 @Composable
 fun SplashScreen(onDone: () -> Unit) {
@@ -48,7 +48,7 @@ fun SplashScreen(onDone: () -> Unit) {
             1f,
             tween(durationMillis = T_TOTAL.toInt(), easing = LinearEasing)
         )
-        delay(40)
+        delay(30)
         onDone()
     }
 
@@ -62,9 +62,9 @@ fun SplashScreen(onDone: () -> Unit) {
             Modifier
                 .size(200.dp)
                 .graphicsLayer {
-                    // 转圈结束后整体翻一圈，绕竖轴
+                    // 转圈结束后整个表盘翻两圈，绕竖轴
                     val t = progress.value * T_TOTAL
-                    rotationY = 360f * ((t - T_SPIN_END) / (T_FLIP_END - T_SPIN_END)).coerceIn(0f, 1f)
+                    rotationY = 720f * ((t - T_SPIN_END) / (T_FLIP_END - T_SPIN_END)).coerceIn(0f, 1f)
                     cameraDistance = 12f * density
                 }
         ) {
