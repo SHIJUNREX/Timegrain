@@ -11,10 +11,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.timegrain.data.Prefs
 import com.timegrain.ui.AppRoot
+import com.timegrain.ui.SplashScreen
 import com.timegrain.ui.theme.TimeGrainTheme
 
 class MainActivity : ComponentActivity() {
@@ -35,13 +38,19 @@ class MainActivity : ComponentActivity() {
                 else -> isSystemInDarkTheme()
             }
             TimeGrainTheme(darkTheme = dark) {
-                AppRoot(
-                    themeMode = themeMode,
-                    onThemeChange = {
-                        themeMode = it
-                        Prefs.setThemeMode(this, it)
-                    }
-                )
+                // 闪屏只播一次；转屏回来不再重播
+                var splashDone by rememberSaveable { mutableStateOf(false) }
+                if (!splashDone) {
+                    SplashScreen(onDone = { splashDone = true })
+                } else {
+                    AppRoot(
+                        themeMode = themeMode,
+                        onThemeChange = {
+                            themeMode = it
+                            Prefs.setThemeMode(this, it)
+                        }
+                    )
+                }
             }
         }
     }
