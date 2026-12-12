@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -69,7 +70,7 @@ fun AchievementDialog(onDismiss: () -> Unit) {
                 .padding(18.dp),
             contentAlignment = Alignment.Center
         ) {
-            GlassCard(Modifier.fillMaxWidth()) {
+            GlassCard(Modifier.fillMaxWidth().fillMaxHeight(0.86f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("成就", fontSize = 18.sp, color = Ink.Text, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
@@ -79,6 +80,7 @@ fun AchievementDialog(onDismiss: () -> Unit) {
                 Column(
                     Modifier
                         .fillMaxWidth()
+                        .weight(1f)
                         .verticalScroll(rememberScrollState())
                 ) {
                     Achievements.all.chunked(2).forEach { row ->
