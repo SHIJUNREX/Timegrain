@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
@@ -27,17 +28,18 @@ import kotlin.math.sin
 /** 图标同款紫色，启动图到闪屏不变色 */
 private val SplashPurple = Color(0xFF9B8AF0)
 
-// 时间轴（毫秒）：粗表盘缩成一坨 → 展开成细表盘 → 细表盘转圈 → 放大淡化消失
-private const val T_TOTAL = 1450f
+// 时间轴（毫秒）：粗表盘缩成一坨 → 展开细表盘 → 指针转圈 → 表盘翻面 → 停顿 → 淡化消失
+private const val T_TOTAL = 1880f
 private const val T_COARSE_END = 110f
 private const val T_FINE_START = 100f
 private const val T_FINE_END = 220f
-private const val T_SPIN_END = 1250f
+private const val T_SPIN_END = 1220f
+private const val T_FLIP_END = 1480f
+private const val T_PAUSE_END = 1630f
 
 /**
- * 启动动画：接住系统启动图的粗紫时钟，把它缩成一坨，
- * 再展开成细表盘，然后水位扩散、表盘扫过、指针转到位，
- * 最后一边放大一边淡化消失。总时长约 1.45 秒。
+ * 启动动画：粗紫时钟缩成一坨 → 展开成细表盘 → 指针转圈 →
+ * 表盘翻面 → 顿一下 → 放大淡化消失。
  */
 @Composable
 fun SplashScreen(onDone: () -> Unit) {
@@ -57,7 +59,16 @@ fun SplashScreen(onDone: () -> Unit) {
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.size(200.dp)) {
+        Canvas(
+            Modifier
+                .size(200.dp)
+                .graphicsLayer {
+                    // 指针转完之后表盘翻一圈，翻完停住，再开始淡化
+                    val t = progress.value * T_TOTAL
+                    rotationY = 360f * ((t - T_SPIN_END) / (T_FLIP_END - T_SPIN_END)).coerceIn(0f, 1f)
+                    cameraDistance = 12f * density
+                }
+        ) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val maxR = size.minDimension / 2f - 8.dp.toPx()
             val t = progress.value * T_TOTAL
@@ -68,12 +79,11 @@ fun SplashScreen(onDone: () -> Unit) {
                 drawCoarseClock(center, maxR, scale = 0.28f + 0.72f * k, alpha = k)
             }
 
-            // 2. 细表盘：从一坨展开，展开完再开始转圈
+            // 2. 细表盘：展开 → 转圈 → 停顿之后放大淡化
             if (t >= T_FINE_START) {
                 val k = ((t - T_FINE_START) / (T_FINE_END - T_FINE_START)).coerceIn(0f, 1f)
                 val spin = ((t - T_FINE_END) / (T_SPIN_END - T_FINE_END)).coerceIn(0f, 1f)
-                // 转圈结束后一边放大一边淡化
-                val vanish = ((t - T_SPIN_END) / (T_TOTAL - T_SPIN_END)).coerceIn(0f, 1f)
+                val vanish = ((t - T_PAUSE_END) / (T_TOTAL - T_PAUSE_END)).coerceIn(0f, 1f)
                 val scale = (0.28f + 0.72f * k) * (1f + 0.5f * vanish)
                 val alpha = ((0.55f + 0.45f * k) * (1f - vanish)).coerceIn(0f, 1f)
                 drawFineClock(center, maxR, scale, alpha, spin)
