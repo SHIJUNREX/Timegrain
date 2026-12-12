@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.math.cos
@@ -28,13 +29,14 @@ import kotlin.math.sin
 /** 图标同款紫色，启动图到闪屏不变色 */
 private val SplashPurple = Color(0xFF9B8AF0)
 
-// 时间轴（毫秒）：细表盘从一坨展开 → 转圈
-private const val T_TOTAL = 1250f
+// 时间轴（毫秒）：细表盘从一坨展开 → 转圈 → 整个表盘翻转两下
+private const val T_TOTAL = 1780f
 private const val T_FINE_END = 160f
 private const val T_SPIN_END = 1250f
 
 /**
- * 启动动画：细表盘从一坨展开，然后水波扩散、表盘扫过、指针转到位。
+ * 启动动画：细表盘从一坨展开，水波扩散、表盘扫过、指针转到位，
+ * 最后整个表盘翻转两圈再进主界面。
  */
 @Composable
 fun SplashScreen(onDone: () -> Unit) {
@@ -55,7 +57,16 @@ fun SplashScreen(onDone: () -> Unit) {
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.size(200.dp)) {
+        Canvas(
+            Modifier
+                .size(200.dp)
+                .graphicsLayer {
+                    // 转圈结束后整体翻两圈，绕竖轴
+                    val t = progress.value * T_TOTAL
+                    rotationY = 720f * ((t - T_SPIN_END) / (T_TOTAL - T_SPIN_END)).coerceIn(0f, 1f)
+                    cameraDistance = 12f * density
+                }
+        ) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val maxR = size.minDimension / 2f - 8.dp.toPx()
             val t = progress.value * T_TOTAL
