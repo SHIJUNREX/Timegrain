@@ -1,5 +1,8 @@
 package com.timegrain.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -52,6 +55,7 @@ import com.timegrain.data.TimeUtils
 import com.timegrain.data.TimerMode
 import com.timegrain.data.TimerSnapshot
 import com.timegrain.data.TimerState
+import com.timegrain.service.PomodoroAlarm
 import com.timegrain.service.TimerService
 import com.timegrain.ui.components.AmbientGlow
 import com.timegrain.ui.components.BouncyClickable
@@ -88,6 +92,8 @@ fun HomeScreen() {
     var selectedCat by remember { mutableLongStateOf(0L) }
     // 跟随设置里的默认模式，别写死正计时
     var mode by remember { mutableIntStateOf(Prefs.defaultMode(context)) }
+    // 番茄开始前提醒用户给「闹钟和提醒」权限
+    var showExactAlarmPrompt by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         repo.ensureDefaults()
@@ -165,7 +171,7 @@ fun HomeScreen() {
         }
     }
 
-    fun startTimer() {
+    fun doStartTimer() {
         // 分类可能已经被删掉，回退到第一个可用的，别把记录挂到不存在的分类上
         val catId = selectedCat.takeIf { id -> categories.any { it.id == id } }
             ?: categories.firstOrNull()?.id ?: return
@@ -179,6 +185,25 @@ fun HomeScreen() {
         )
         running = TimerState.snapshot(context)
         TimerService.start(context)
+        // 番茄钟设个到点闹钟兜底：进程被杀也能提醒
+        running?.let { snap ->
+            if (snap.mode == TimerMode.POMODORO && PomodoroAlarm.canScheduleExact(context)) {
+                PomodoroAlarm.schedule(
+                    context,
+                    snap.startMillis + snap.pomoMinutes * 60_000L,
+                    snap.breakMinutes
+                )
+            }
+        }
+    }
+
+    fun startTimer() {
+        // 番茄模式先确认「闹钟和提醒」权限，没有就问一句（可以先不给）
+        if (mode == TimerMode.POMODORO && !PomodoroAlarm.canScheduleExact(context)) {
+            showExactAlarmPrompt = true
+            return
+        }
+        doStartTimer()
     }
 
     fun pauseTimer() {
@@ -206,6 +231,7 @@ fun HomeScreen() {
         running = null
         TimerState.stop(context)
         TimerService.stop(context)
+        PomodoroAlarm.cancel(context)
         reward = effective
         scope.launch {
             // 写库异常不该把界面协程带崩，失败就只丢这一笔
@@ -496,6 +522,27 @@ fun HomeScreen() {
         unlockQueue.firstOrNull()?.let { def ->
             AchievementUnlockDialog(def) { unlockQueue = unlockQueue.drop(1) }
         }
+
+        if (showExactAlarmPrompt) {
+            ExactAlarmPrompt(
+                onDismiss = { showExactAlarmPrompt = false },
+                onStartAnyway = {
+                    showExactAlarmPrompt = false
+                    doStartTimer()
+                },
+                onOpenSettings = {
+                    showExactAlarmPrompt = false
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                        )
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -605,6 +652,55 @@ private fun WeeklyDialog(report: com.timegrain.data.WeeklyReport, onDismiss: () 
                     contentAlignment = Alignment.Center
                 ) {
                     Text("知道了", color = Color(0xFF1E1E2E), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+/** 番茄开始前的精确闹钟权限说明：可以先不给，不影响使用 */
+@Composable
+private fun ExactAlarmPrompt(
+    onDismiss: () -> Unit,
+    onStartAnyway: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text("让番茄提醒更准时？", fontSize = 16.sp, color = Ink.Text, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "番茄到点要准时提醒，需要允许「闹钟和提醒」权限。\n" +
+                    "不给也能用，只是系统省电时提醒可能晚几分钟，时长记录不受影响。",
+                fontSize = 11.sp,
+                color = Ink.TextSub
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth()) {
+                BouncyClickable(onClick = onStartAnyway, modifier = Modifier.weight(1f)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Ink.CardHi)
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("直接开始", color = Ink.TextSub, fontSize = 13.sp)
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                BouncyClickable(onClick = onOpenSettings, modifier = Modifier.weight(1f)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Ink.Cyan)
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("去允许", color = Color(0xFF1E1E2E), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }

@@ -66,6 +66,14 @@ class TimerService : Service() {
             return START_NOT_STICKY
         }
         startForeground(ID_TIMER, buildTimerNotification(0L, paused = snap.paused, pausedFor = 0L))
+        // 服务重启时把番茄到点闹钟补上（比如 App 被系统杀了之后重新拉起）
+        if (snap.mode == TimerMode.POMODORO) {
+            PomodoroAlarm.schedule(
+                this,
+                snap.startMillis + snap.pomoMinutes * 60_000L,
+                snap.breakMinutes
+            )
+        }
         if (loop?.isActive != true) {
             loop = scope.launch {
                 while (isActive) {
@@ -89,6 +97,7 @@ class TimerService : Service() {
                                 )
                             }
                             TimerState.stop(this@TimerService)
+                            PomodoroAlarm.cancel(this@TimerService)
                             // 后台结算也可能解锁成就，存成待提示，等 App 回到前台再弹
                             runCatching {
                                 val fresh = AchievementTracker.detect(this@TimerService)
@@ -115,6 +124,7 @@ class TimerService : Service() {
                                     )
                                 }
                                 TimerState.stop(this@TimerService)
+                                PomodoroAlarm.cancel(this@TimerService)
                                 runCatching {
                                     val fresh = AchievementTracker.detect(this@TimerService)
                                     AchievementTracker.pushPending(this@TimerService, fresh)
