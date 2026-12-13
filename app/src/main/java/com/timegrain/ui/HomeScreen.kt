@@ -3,6 +3,7 @@ package com.timegrain.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -544,6 +545,18 @@ fun HomeScreen() {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // 番茄钟不给暂停：打断即作废是番茄钟的规矩，正计时才需要
                 if (running != null && running!!.mode != TimerMode.POMODORO) {
+                    // 继续按钮用主色实底，暂停态一眼能看出来
+                    val pausedNow = running!!.paused
+                    val pauseBtnBg by animateColorAsState(
+                        targetValue = if (pausedNow) Ink.Cyan else Ink.CardHi,
+                        animationSpec = tween(durationMillis = 220),
+                        label = "pauseBtnBg"
+                    )
+                    val pauseBtnText by animateColorAsState(
+                        targetValue = if (pausedNow) Color(0xFF1E1E2E) else Ink.Text,
+                        animationSpec = tween(durationMillis = 220),
+                        label = "pauseBtnText"
+                    )
                     BouncyClickable(
                         onClick = { if (running!!.paused) resumeTimer() else pauseTimer() },
                         modifier = Modifier.weight(1f)
@@ -552,15 +565,15 @@ fun HomeScreen() {
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(26.dp))
-                                .background(Ink.CardHi)
+                                .background(pauseBtnBg)
                                 .padding(vertical = 16.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = if (running!!.paused) "继续" else "暂停",
-                                color = Ink.Text,
+                                text = if (pausedNow) "继续" else "暂停",
+                                color = pauseBtnText,
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = if (pausedNow) FontWeight.SemiBold else FontWeight.Medium
                             )
                         }
                     }
