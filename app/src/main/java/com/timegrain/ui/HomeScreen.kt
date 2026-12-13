@@ -596,6 +596,10 @@ fun HomeScreen() {
             AchievementUnlockDialog(def) { unlockQueue = unlockQueue.drop(1) }
         }
 
+        weekly?.let { report ->
+            WeeklyDialog(report) { weekly = null }
+        }
+
         if (showExactAlarmPrompt) {
             ExactAlarmPrompt(
                 onDismiss = { showExactAlarmPrompt = false },
