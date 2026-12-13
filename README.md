@@ -44,7 +44,7 @@
 
 ## 安装
 
-1. 到 [Releases](https://github.com/SHIJUNREX/Timegrain/releases) 下载 APK 安装（或直接用 `dist/TimeGrain-1.1.3.apk`）
+1. 到 [Releases](https://github.com/SHIJUNREX/Timegrain/releases) 下载 APK 安装（或直接用 `dist/TimeGrain-1.1.5.apk`）
 2. 打开直接开始计时
 3. 小米 / 澎湃 OS：应用管理 → TimeGrain → 省电策略「无限制」，否则计时通知可能被清掉
 
@@ -144,6 +144,15 @@ TimeGrain/
 顺带把中文路径把 Kotlin 编译搞崩的问题也解决了。
 
 ## 更新日志
+
+### 1.1.5
+
+- 启动动画收尾改成圆形揭示：以钟表圆圈为蒙版迅速扩大到全屏，主界面从圆圈里浮现
+- 修复周报从来没弹过的问题（数据算了、标记也写了，但弹窗没调用）
+- 修复通知栏计时一直卡在 0 分钟：改用系统 chronometer 实时走秒
+- 模式按钮重新配色：选中主色实底、未选中描边，切换带弹性缩放
+- 暂停/继续按钮：暂停时变主色高亮，暂停和继续一眼分清
+- 结束补记卡：状态选项和跳过按钮改成描边样式，「记下」保持实底突出
 
 ### 1.1.3
 
