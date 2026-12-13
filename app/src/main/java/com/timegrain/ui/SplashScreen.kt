@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,8 +15,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -25,55 +27,77 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 /** 图标同款紫色，启动图到闪屏不变色 */
 private val SplashPurple = Color(0xFF9B8AF0)
 
-// 时间轴（毫秒）：粗表盘缩成一坨 → 展开成细表盘 → 细表盘转圈 → 水波轻荡淡去
-private const val T_TOTAL = 1700f
+// 时间轴（毫秒）：粗表盘缩成一坨 → 展开成细表盘 → 细表盘转圈 → 圆形揭示主界面
+private const val T_TOTAL = 1450f
 private const val T_COARSE_END = 110f
 private const val T_FINE_START = 100f
 private const val T_FINE_END = 220f
 private const val T_SPIN_END = 1250f
 
 /**
- * 启动动画：接住系统启动图的粗紫时钟，把它缩成一坨，
- * 再展开成细表盘，然后水位扩散、表盘扫过、指针转到位。
+ * 启动动画：接住系统启动图的粗紫时钟，缩成一坨、展开成细表盘，
+ * 指针转圈、表盘扫过、水波扩散；最后以表盘圆圈为蒙版迅速扩大，
+ * 把主界面从圆里揭示出来。
  */
 @Composable
 fun SplashScreen(onDone: () -> Unit) {
     val progress = remember { Animatable(0f) }
+    val bg = MaterialTheme.colorScheme.background
 
     LaunchedEffect(Unit) {
         progress.animateTo(
             1f,
             tween(durationMillis = T_TOTAL.toInt(), easing = CubicBezierEasing(0.22f, 0.9f, 0.24f, 1f))
         )
-        delay(60)
+        delay(20)
         onDone()
     }
 
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             // 闪屏期间吃掉点击，别穿透到下面已经组合好的主界面
-            .pointerInput(Unit) { detectTapGestures { } },
-        contentAlignment = Alignment.Center
+            .pointerInput(Unit) { detectTapGestures { } }
     ) {
-        Canvas(Modifier.size(200.dp)) {
+        // 背景层：收尾时在背景上挖一个圆孔，孔从表盘大小迅速扩大到全屏
+        Canvas(Modifier.fillMaxSize()) {
+            val t = progress.value * T_TOTAL
+            if (t <= T_SPIN_END) {
+                drawRect(bg)
+            } else {
+                val k = ((t - T_SPIN_END) / (T_TOTAL - T_SPIN_END)).coerceIn(0f, 1f)
+                val startR = 92.dp.toPx()
+                val endR = hypot(size.width.toDouble(), size.height.toDouble()).toFloat() / 2f + 40.dp.toPx()
+                val r = startR + (endR - startR) * k
+                val hole = Path().apply {
+                    addOval(Rect(center = Offset(size.width / 2f, size.height / 2f), radius = r))
+                }
+                val full = Path().apply {
+                    addRect(Rect(0f, 0f, size.width, size.height))
+                }
+                drawPath(Path.combine(PathOperation.Difference, full, hole), bg)
+            }
+        }
+
+        // 表盘层
+        Canvas(Modifier.size(200.dp).align(Alignment.Center)) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val maxR = size.minDimension / 2f - 8.dp.toPx()
             val t = progress.value * T_TOTAL
 
-            // 1. 粗表盘：跟系统启动图那个粗时钟一个样，快速缩成一坨
+            // 1. 粗表盘：跟系统启动图那个粗时钟一个样，快速收拢成一点
             if (t < T_COARSE_END + 30f) {
                 val k = (1f - t / T_COARSE_END).coerceIn(0f, 1f)
                 drawCoarseClock(center, maxR, scale = 0.28f + 0.72f * k, alpha = k)
             }
 
-            // 2. 细表盘：从一坨展开，展开完再开始转圈；收尾时跟着水波一起淡出
+            // 2. 细表盘：从一点展开，展开完再开始转圈；收尾时跟着水波一起淡出
             if (t >= T_FINE_START) {
                 val k = ((t - T_FINE_START) / (T_FINE_END - T_FINE_START)).coerceIn(0f, 1f)
                 val spin = ((t - T_FINE_END) / (T_SPIN_END - T_FINE_END)).coerceIn(0f, 1f)
@@ -83,23 +107,23 @@ fun SplashScreen(onDone: () -> Unit) {
                 drawFineClock(center, maxR, scale, alpha, spin)
             }
 
-            // 3. 收尾：指针停下后，一道淡淡的水波向外荡开、淡去
+            // 3. 收尾：指针停下后，两圈水波带着表盘一起散开、淡去
             if (t >= T_SPIN_END) {
                 val r = ((t - T_SPIN_END) / (T_TOTAL - T_SPIN_END)).coerceIn(0f, 1f)
                 if (r > 0f) {
                     drawCircle(
-                        color = SplashPurple.copy(alpha = 0.30f * (1f - r)),
+                        color = SplashPurple.copy(alpha = 0.45f * (1f - r)),
                         radius = maxR * (0.95f + 0.60f * r),
                         center = center,
-                        style = Stroke(width = 2.dp.toPx())
+                        style = Stroke(width = 2.5.dp.toPx())
                     )
                     val r2 = ((r - 0.22f) / 0.78f).coerceIn(0f, 1f)
                     if (r2 > 0f) {
                         drawCircle(
-                            color = SplashPurple.copy(alpha = 0.22f * (1f - r2)),
+                            color = SplashPurple.copy(alpha = 0.32f * (1f - r2)),
                             radius = maxR * (0.95f + 0.60f * r2),
                             center = center,
-                            style = Stroke(width = 2.dp.toPx())
+                            style = Stroke(width = 2.5.dp.toPx())
                         )
                     }
                 }
