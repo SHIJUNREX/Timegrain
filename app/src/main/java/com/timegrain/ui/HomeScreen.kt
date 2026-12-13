@@ -123,7 +123,6 @@ fun HomeScreen() {
                 val key = TimeUtils.dateKey(TimeUtils.startOfWeek())
                 if (Prefs.lastWeeklyReport(context) != key) {
                     weekly = repo.weeklyReport()
-                    Prefs.setLastWeeklyReport(context, key)
                 }
             }
         }
@@ -597,7 +596,11 @@ fun HomeScreen() {
         }
 
         weekly?.let { report ->
-            WeeklyDialog(report) { weekly = null }
+            WeeklyDialog(report) {
+                weekly = null
+                // 真正关掉弹窗才标记「本周已看」，中途被杀下次还会弹
+                Prefs.setLastWeeklyReport(context, TimeUtils.dateKey(TimeUtils.startOfWeek()))
+            }
         }
 
         if (showExactAlarmPrompt) {
