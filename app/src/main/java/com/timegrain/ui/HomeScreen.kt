@@ -120,7 +120,6 @@ fun HomeScreen() {
         runCatching {
             val cal = java.util.Calendar.getInstance()
             if (cal.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SUNDAY) {
-                // 用本周周一的日期做标识，跨年时不会和日历对不上
                 val key = TimeUtils.dateKey(TimeUtils.startOfWeek())
                 if (Prefs.lastWeeklyReport(context) != key) {
                     weekly = repo.weeklyReport()
