@@ -630,17 +630,39 @@ fun HomeScreen() {
 
 @Composable
 private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    // 选中的弹一下，切换模式手感更明显
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1.06f else 1f,
+        animationSpec = spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium),
+        label = "modeChipScale"
+    )
     BouncyClickable(onClick = onClick) {
         Box(
             Modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
                 .clip(RoundedCornerShape(20.dp))
-                .background(if (selected) Ink.CardHi else Ink.CardHi.copy(alpha = 0.35f))
-                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .background(if (selected) Ink.Cyan else Ink.CardHi.copy(alpha = 0.45f))
+                .then(
+                    if (selected) {
+                        Modifier
+                    } else {
+                        Modifier.border(
+                            width = 1.dp,
+                            color = Ink.TextDim.copy(alpha = 0.35f),
+                            shape = RoundedCornerShape(20.dp)
+                        )
+                    }
+                )
+                .padding(horizontal = 16.dp, vertical = 9.dp)
         ) {
             Text(
                 label,
-                color = if (selected) Ink.Text else Ink.TextSub,
-                fontSize = 13.sp
+                color = if (selected) Color(0xFF1E1E2E) else Ink.TextSub,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
             )
         }
     }

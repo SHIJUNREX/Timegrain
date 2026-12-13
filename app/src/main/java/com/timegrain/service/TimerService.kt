@@ -65,7 +65,14 @@ class TimerService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        startForeground(ID_TIMER, buildTimerNotification(0L, paused = snap.paused, pausedFor = 0L))
+        startForeground(
+            ID_TIMER,
+            buildTimerNotification(
+                elapsed = (System.currentTimeMillis() - snap.startMillis - snap.pauseAccum).coerceAtLeast(0L),
+                paused = snap.paused,
+                pausedFor = 0L
+            )
+        )
         // 服务重启时把番茄到点闹钟补上（比如 App 被系统杀了之后重新拉起）
         if (snap.mode == TimerMode.POMODORO) {
             PomodoroAlarm.schedule(
@@ -175,17 +182,26 @@ class TimerService : Service() {
 
     private fun buildTimerNotification(elapsed: Long, paused: Boolean, pausedFor: Long): Notification {
         val title = if (paused) "已暂停" else "计时中"
-        val text = if (paused) "暂停了 ${TimeUtils.formatDuration(pausedFor)}，记得回来" else TimeUtils.formatClock(elapsed)
-        return NotificationCompat.Builder(this, CHANNEL_TIMER)
+        val builder = NotificationCompat.Builder(this, CHANNEL_TIMER)
             .setContentTitle(title)
-            .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_menu_recent_history)
             .setContentIntent(contentIntent())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setShowWhen(false)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .build()
+        if (paused) {
+            // 暂停时用静态文本显示暂停了多久
+            builder.setContentText("暂停了 ${TimeUtils.formatDuration(pausedFor)}，记得回来")
+                .setShowWhen(false)
+            builder.setUsesChronometer(false)
+        } else {
+            // 计时中用系统 chronometer 实时走秒，不用靠 15 秒一次的刷新
+            builder.setContentText("正在计时")
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setWhen(System.currentTimeMillis() - elapsed)
+        }
+        return builder.build()
     }
 
     private fun updateTimerNotification(categoryId: Long, elapsed: Long, paused: Boolean = false) {
