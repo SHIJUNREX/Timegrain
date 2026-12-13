@@ -877,8 +877,19 @@ private fun CaptureCard(
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (selected) Ink.Cyan else Ink.CardHi)
-                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                            .background(if (selected) Ink.Cyan else Color.Transparent)
+                            .then(
+                                if (selected) {
+                                    Modifier
+                                } else {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = Ink.TextDim.copy(alpha = 0.35f),
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                }
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Text(
                             label,
@@ -897,7 +908,11 @@ private fun CaptureCard(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Ink.CardHi)
+                        .border(
+                            width = 1.dp,
+                            color = Ink.TextDim.copy(alpha = 0.35f),
+                            shape = RoundedCornerShape(16.dp)
+                        )
                         .padding(vertical = 11.dp),
                     contentAlignment = Alignment.Center
                 ) {
