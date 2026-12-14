@@ -1,4 +1,4 @@
-﻿package com.timegrain.ui
+package com.timegrain.ui
 
 import android.content.Intent
 import android.net.Uri
@@ -61,6 +61,7 @@ import com.timegrain.data.TimerState
 import com.timegrain.service.PomodoroAlarm
 import com.timegrain.service.TimerService
 import com.timegrain.ui.components.AmbientGlow
+import com.timegrain.ui.components.AnimatedNumberText
 import com.timegrain.ui.components.BouncyClickable
 import com.timegrain.ui.components.GlassCard
 import com.timegrain.ui.theme.Ink
@@ -97,6 +98,19 @@ fun HomeScreen() {
         targetValue = if (reward != null) 1.018f else 1f,
         animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow),
         label = "totalScale"
+    )
+    // 页面进来时两张卡依次浮现，只播一次
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { appeared = true }
+    val firstAppear by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0f,
+        animationSpec = tween(durationMillis = 360),
+        label = "firstAppear"
+    )
+    val secondAppear by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0f,
+        animationSpec = tween(durationMillis = 360, delayMillis = 90),
+        label = "secondAppear"
     )
     var selectedCat by remember { mutableLongStateOf(0L) }
     // 跟随设置里的默认模式，别写死正计时
@@ -341,6 +355,8 @@ fun HomeScreen() {
                     .graphicsLayer {
                         scaleX = totalScale
                         scaleY = totalScale
+                        alpha = firstAppear
+                        translationY = (1f - firstAppear) * 18f
                     }
             ) {
                 Column {
@@ -348,8 +364,8 @@ fun HomeScreen() {
                         Column(Modifier.weight(1f)) {
                             Text("今天累计", fontSize = 12.sp, color = Ink.TextSub)
                             Spacer(Modifier.height(4.dp))
-                            Text(
-                                TimeUtils.formatDuration(todayTotal),
+                            AnimatedNumberText(
+                                text = TimeUtils.formatDuration(todayTotal),
                                 fontSize = 26.sp,
                                 color = Ink.Text,
                                 fontWeight = FontWeight.Light
@@ -413,6 +429,8 @@ fun HomeScreen() {
                     .graphicsLayer {
                         scaleX = timerScale
                         scaleY = timerScale
+                        alpha = secondAppear
+                        translationY = (1f - secondAppear) * 18f
                     }
                     .then(
                         if (running != null) {

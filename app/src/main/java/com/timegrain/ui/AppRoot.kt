@@ -1,6 +1,7 @@
 package com.timegrain.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -168,6 +169,17 @@ private fun BottomBar(
                     animationSpec = spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium),
                     label = "tabScale"
                 )
+                // 选中态颜色做过渡，切 tab 时不会生硬跳变
+                val iconColor by animateColorAsState(
+                    targetValue = if (selected) Ink.Cyan else Ink.TextDim,
+                    animationSpec = tween(durationMillis = 200),
+                    label = "tabIconColor"
+                )
+                val pillColor by animateColorAsState(
+                    targetValue = if (selected) Ink.Cyan.copy(alpha = 0.16f) else Color.Transparent,
+                    animationSpec = tween(durationMillis = 200),
+                    label = "tabPillColor"
+                )
                 BouncyClickable(onClick = { onSelect(index) }, modifier = Modifier.weight(1f)) {
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -180,23 +192,21 @@ private fun BottomBar(
                                     scaleY = tabScale
                                 }
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (selected) Ink.Cyan.copy(alpha = 0.16f) else Color.Transparent
-                                )
+                                .background(pillColor)
                                 .padding(horizontal = 16.dp, vertical = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = item.icon,
                                 contentDescription = item.label,
-                                tint = if (selected) Ink.Cyan else Ink.TextDim,
+                                tint = iconColor,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = item.label,
-                            color = if (selected) Ink.Cyan else Ink.TextDim,
+                            color = iconColor,
                             fontSize = 10.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                         )

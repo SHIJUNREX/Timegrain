@@ -1,4 +1,4 @@
-﻿package com.timegrain.ui
+package com.timegrain.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -51,6 +51,7 @@ import com.timegrain.data.SleepRecord
 import com.timegrain.data.TimeRepository
 import com.timegrain.data.TimeUtils
 import com.timegrain.ui.components.AmbientGlow
+import com.timegrain.ui.components.AnimatedNumberText
 import com.timegrain.ui.components.GlassCard
 import com.timegrain.ui.components.SectionTitle
 import com.timegrain.ui.theme.Ink
@@ -290,8 +291,8 @@ private fun StatBox(label: String, millis: Long, modifier: Modifier = Modifier) 
         Column {
             Text(label, fontSize = 11.sp, color = Ink.TextSub)
             Spacer(Modifier.height(4.dp))
-            Text(
-                TimeUtils.formatDuration(millis),
+            AnimatedNumberText(
+                text = TimeUtils.formatDuration(millis),
                 fontSize = 15.sp,
                 color = Ink.Text,
                 fontWeight = FontWeight.Medium

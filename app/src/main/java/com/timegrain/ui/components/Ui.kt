@@ -3,11 +3,17 @@ package com.timegrain.ui.components
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.timegrain.ui.theme.Ink
@@ -248,5 +255,32 @@ fun SectionTitle(text: String, trailing: String? = null) {
         if (trailing != null) {
             Text(text = trailing, color = Ink.TextSub, fontSize = 13.sp)
         }
+    }
+}
+
+/** 数字变化时做一次轻快的过渡，数字不会硬跳；只在文本变化时才触发动画 */
+@Composable
+fun AnimatedNumberText(
+    text: String,
+    fontSize: TextUnit,
+    color: Color,
+    modifier: Modifier = Modifier,
+    fontWeight: FontWeight = FontWeight.Normal
+) {
+    AnimatedContent(
+        targetState = text,
+        modifier = modifier,
+        transitionSpec = {
+            (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 4 }) togetherWith
+                (fadeOut(tween(130)) + slideOutVertically(tween(130)) { -it / 4 })
+        },
+        label = "animatedNumber"
+    ) { t ->
+        Text(
+            text = t,
+            fontSize = fontSize,
+            color = color,
+            fontWeight = fontWeight
+        )
     }
 }
