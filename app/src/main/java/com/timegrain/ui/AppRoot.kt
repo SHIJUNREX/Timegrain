@@ -41,9 +41,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.timegrain.ui.theme.LocalPalette
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -130,12 +132,15 @@ private fun BottomBar(
         TabItem("设置", Icons.Filled.Settings)
     )
     val pillShape = RoundedCornerShape(28.dp)
+    val isDarkGlass = LocalPalette.current.isDark
+    // 透明度保持原样，不加白层；靠减少噪点、提纯底色让它更干净
+    val glassBase = if (isDarkGlass) Ink.Card else Color.White
     val glassStyle = HazeStyle(
-        backgroundColor = Ink.Card.copy(alpha = 0.55f),
+        backgroundColor = glassBase.copy(alpha = 0.55f),
         tints = emptyList(),
-        blurRadius = 18.dp,
-        noiseFactor = 0.08f,
-        fallbackTint = HazeTint(Ink.Card.copy(alpha = 0.92f))
+        blurRadius = 20.dp,
+        noiseFactor = 0.02f,
+        fallbackTint = HazeTint(glassBase.copy(alpha = 0.94f))
     )
     Box(
         modifier
@@ -148,7 +153,11 @@ private fun BottomBar(
                 .fillMaxWidth()
                 .clip(pillShape)
                 .hazeChild(hazeState, glassStyle)
-                .border(1.dp, Ink.Text.copy(alpha = 0.12f), pillShape)
+                .border(
+                    1.dp,
+                    if (isDarkGlass) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f),
+                    pillShape
+                )
                 .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
