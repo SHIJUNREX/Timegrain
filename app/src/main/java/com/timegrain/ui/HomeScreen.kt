@@ -99,17 +99,17 @@ fun HomeScreen() {
         animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow),
         label = "totalScale"
     )
-    // 页面进来时两张卡依次浮现，只播一次
+    // 页面进来时两张卡依次浮现，只播一次（短一点，切 tab 回来不拖沓）
     var appeared by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appeared = true }
     val firstAppear by animateFloatAsState(
         targetValue = if (appeared) 1f else 0f,
-        animationSpec = tween(durationMillis = 360),
+        animationSpec = tween(durationMillis = 220),
         label = "firstAppear"
     )
     val secondAppear by animateFloatAsState(
         targetValue = if (appeared) 1f else 0f,
-        animationSpec = tween(durationMillis = 360, delayMillis = 90),
+        animationSpec = tween(durationMillis = 220, delayMillis = 60),
         label = "secondAppear"
     )
     var selectedCat by remember { mutableLongStateOf(0L) }
