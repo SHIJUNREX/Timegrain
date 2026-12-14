@@ -135,7 +135,7 @@ private fun BottomBar(
     // 玻璃再透一点：底色稍微压薄，噪点保持很低
     val glassBase = if (isDarkGlass) Ink.Card else Color.White
     val glassStyle = HazeStyle(
-        backgroundColor = glassBase.copy(alpha = 0.45f),
+        backgroundColor = glassBase.copy(alpha = 0.35f),
         tints = emptyList(),
         blurRadius = 20.dp,
         noiseFactor = 0.02f,
