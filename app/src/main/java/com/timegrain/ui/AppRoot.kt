@@ -41,7 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -133,10 +136,10 @@ private fun BottomBar(
     )
     val pillShape = RoundedCornerShape(28.dp)
     val isDarkGlass = LocalPalette.current.isDark
-    // 透明度保持原样，不加白层；靠减少噪点、提纯底色让它更干净
+    // 玻璃再透一点：底色稍微压薄，噪点保持很低
     val glassBase = if (isDarkGlass) Ink.Card else Color.White
     val glassStyle = HazeStyle(
-        backgroundColor = glassBase.copy(alpha = 0.55f),
+        backgroundColor = glassBase.copy(alpha = 0.45f),
         tints = emptyList(),
         blurRadius = 20.dp,
         noiseFactor = 0.02f,
@@ -151,12 +154,48 @@ private fun BottomBar(
         Row(
             Modifier
                 .fillMaxWidth()
+                .shadow(
+                    elevation = if (isDarkGlass) 16.dp else 10.dp,
+                    shape = pillShape,
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = if (isDarkGlass) 0.45f else 0.12f),
+                    spotColor = Color.Black.copy(alpha = if (isDarkGlass) 0.45f else 0.16f)
+                )
                 .clip(pillShape)
                 .hazeChild(hazeState, glassStyle)
+                .drawBehind {
+                    // 顶部高光：上面亮一点，做出玻璃厚度
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = if (isDarkGlass) 0.16f else 0.35f),
+                                Color.Transparent
+                            ),
+                            endY = size.height * 0.55f
+                        )
+                    )
+                    // 底部暗边：压一点内阴影
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.Black.copy(alpha = if (isDarkGlass) 0.30f else 0.08f)
+                            ),
+                            startY = size.height * 0.55f,
+                            endY = size.height
+                        )
+                    )
+                }
                 .border(
-                    1.dp,
-                    if (isDarkGlass) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f),
-                    pillShape
+                    width = 1.2.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (isDarkGlass) 0.55f else 0.95f),
+                            Color.White.copy(alpha = if (isDarkGlass) 0.10f else 0.30f),
+                            Color.Black.copy(alpha = if (isDarkGlass) 0.35f else 0.10f)
+                        )
+                    ),
+                    shape = pillShape
                 )
                 .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
