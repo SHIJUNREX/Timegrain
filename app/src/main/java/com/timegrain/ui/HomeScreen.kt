@@ -1,4 +1,4 @@
-package com.timegrain.ui
+﻿package com.timegrain.ui
 
 import android.content.Intent
 import android.net.Uri
@@ -600,7 +600,7 @@ fun HomeScreen() {
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(100.dp))
         }
 
         unlockQueue.firstOrNull()?.let { def ->

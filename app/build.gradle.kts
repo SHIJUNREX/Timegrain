@@ -63,6 +63,8 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
+    // 底部悬浮导航栏的真实背景模糊（1.0.0 适配 Kotlin 2.0 / Compose 1.7）
+    implementation("dev.chrisbanes.haze:haze:1.0.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.room:room-runtime:2.6.1")

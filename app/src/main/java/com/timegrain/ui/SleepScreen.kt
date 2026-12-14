@@ -1,4 +1,4 @@
-package com.timegrain.ui
+﻿package com.timegrain.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -163,7 +163,7 @@ fun SleepScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(100.dp))
         }
 
         pendingDelete?.let { r ->

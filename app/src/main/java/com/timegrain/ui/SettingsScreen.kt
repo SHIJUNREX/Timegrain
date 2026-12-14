@@ -1,4 +1,4 @@
-package com.timegrain.ui
+﻿package com.timegrain.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -553,7 +553,7 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 Text("数据只保存在本机，不联网、不上传。", fontSize = 11.sp, color = Ink.TextSub)
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(100.dp))
         }
 
         wheel?.let { cfg ->

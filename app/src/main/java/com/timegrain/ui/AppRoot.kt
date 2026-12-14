@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,11 @@ import androidx.compose.ui.unit.sp
 import com.timegrain.data.Prefs
 import com.timegrain.ui.components.BouncyClickable
 import com.timegrain.ui.theme.Ink
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.haze
+import dev.chrisbanes.haze.hazeChild
 
 @Composable
 fun AppRoot(themeMode: Int, onThemeChange: (Int) -> Unit) {
@@ -58,6 +64,7 @@ fun AppRoot(themeMode: Int, onThemeChange: (Int) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(2) }
     var showWake by remember { mutableStateOf(false) }
     var sleepRefresh by remember { mutableIntStateOf(0) }
+    val hazeState = remember { HazeState() }
 
     // 睡前点了「我睡了」，第二天打开 App：跳出来问几点醒的
     LaunchedEffect(Unit) {
@@ -72,7 +79,8 @@ fun AppRoot(themeMode: Int, onThemeChange: (Int) -> Unit) {
             .fillMaxSize()
             .background(Ink.Bg)
     ) {
-        Box(Modifier.fillMaxSize().padding(bottom = 88.dp)) {
+        // 内容铺满全屏并作为模糊源：滚动内容会从悬浮导航栏底下透出来
+        Box(Modifier.fillMaxSize().haze(hazeState)) {
             // 切页做淡入淡出，别硬切
             AnimatedContent(
                 targetState = tab,
@@ -92,6 +100,7 @@ fun AppRoot(themeMode: Int, onThemeChange: (Int) -> Unit) {
         BottomBar(
             tab = tab,
             onSelect = { tab = it },
+            hazeState = hazeState,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
 
@@ -107,7 +116,12 @@ fun AppRoot(themeMode: Int, onThemeChange: (Int) -> Unit) {
 private data class TabItem(val label: String, val icon: ImageVector)
 
 @Composable
-private fun BottomBar(tab: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun BottomBar(
+    tab: Int,
+    onSelect: (Int) -> Unit,
+    hazeState: HazeState,
+    modifier: Modifier = Modifier
+) {
     val items = listOf(
         TabItem("睡眠", Icons.Filled.Star),
         TabItem("统计", Icons.Filled.DateRange),
@@ -115,12 +129,27 @@ private fun BottomBar(tab: Int, onSelect: (Int) -> Unit, modifier: Modifier = Mo
         TabItem("记录", Icons.AutoMirrored.Filled.List),
         TabItem("设置", Icons.Filled.Settings)
     )
-    Column(modifier.fillMaxWidth().navigationBarsPadding()) {
+    val pillShape = RoundedCornerShape(28.dp)
+    val glassStyle = HazeStyle(
+        backgroundColor = Ink.Card.copy(alpha = 0.55f),
+        tints = emptyList(),
+        blurRadius = 18.dp,
+        noiseFactor = 0.08f,
+        fallbackTint = HazeTint(Ink.Card.copy(alpha = 0.92f))
+    )
+    Box(
+        modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(Ink.Card.copy(alpha = 0.92f))
-                .padding(vertical = 6.dp),
+                .clip(pillShape)
+                .hazeChild(hazeState, glassStyle)
+                .border(1.dp, Ink.Text.copy(alpha = 0.12f), pillShape)
+                .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {

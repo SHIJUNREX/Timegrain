@@ -1,4 +1,4 @@
-package com.timegrain.ui
+﻿package com.timegrain.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -80,7 +80,7 @@ fun RecordsScreen() {
                 .fillMaxSize()
                 .statusBarsPadding()
                 .padding(horizontal = 18.dp),
-            contentPadding = PaddingValues(bottom = 44.dp),
+            contentPadding = PaddingValues(bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item {

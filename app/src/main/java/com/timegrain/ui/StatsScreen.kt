@@ -1,4 +1,4 @@
-package com.timegrain.ui
+﻿package com.timegrain.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -279,7 +279,7 @@ fun StatsScreen() {
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(100.dp))
         }
     }
 }
