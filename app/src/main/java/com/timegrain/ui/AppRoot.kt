@@ -1,5 +1,13 @@
 package com.timegrain.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
@@ -30,6 +39,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -61,12 +73,19 @@ fun AppRoot(themeMode: Int, onThemeChange: (Int) -> Unit) {
             .background(Ink.Bg)
     ) {
         Box(Modifier.fillMaxSize().padding(bottom = 88.dp)) {
-            when (tab) {
-                0 -> SleepScreen(refreshKey = sleepRefresh, onWakeRequest = { showWake = true })
-                1 -> StatsScreen()
-                2 -> HomeScreen()
-                3 -> RecordsScreen()
-                else -> SettingsScreen(themeMode, onThemeChange)
+            // 切页做淡入淡出，别硬切
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                label = "tabContent"
+            ) { t ->
+                when (t) {
+                    0 -> SleepScreen(refreshKey = sleepRefresh, onWakeRequest = { showWake = true })
+                    1 -> StatsScreen()
+                    2 -> HomeScreen()
+                    3 -> RecordsScreen()
+                    else -> SettingsScreen(themeMode, onThemeChange)
+                }
             }
         }
 
@@ -106,23 +125,43 @@ private fun BottomBar(tab: Int, onSelect: (Int) -> Unit, modifier: Modifier = Mo
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEachIndexed { index, item ->
+                val selected = tab == index
+                val tabScale by animateFloatAsState(
+                    targetValue = if (selected) 1.1f else 1f,
+                    animationSpec = spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium),
+                    label = "tabScale"
+                )
                 BouncyClickable(onClick = { onSelect(index) }, modifier = Modifier.weight(1f)) {
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            tint = if (tab == index) Ink.Cyan else Ink.TextDim,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        Box(
+                            Modifier
+                                .graphicsLayer {
+                                    scaleX = tabScale
+                                    scaleY = tabScale
+                                }
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (selected) Ink.Cyan.copy(alpha = 0.16f) else Color.Transparent
+                                )
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                tint = if (selected) Ink.Cyan else Ink.TextDim,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = item.label,
-                            color = if (tab == index) Ink.Cyan else Ink.TextDim,
+                            color = if (selected) Ink.Cyan else Ink.TextDim,
                             fontSize = 10.sp,
-                            fontWeight = if (tab == index) FontWeight.SemiBold else FontWeight.Normal
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                         )
                     }
                 }

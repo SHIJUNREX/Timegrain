@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -664,8 +665,19 @@ private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
         Box(
             Modifier
                 .clip(RoundedCornerShape(16.dp))
-                .background(if (selected) Ink.Cyan else Ink.CardHi)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .background(if (selected) Ink.Cyan else Color.Transparent)
+                .then(
+                    if (selected) {
+                        Modifier
+                    } else {
+                        Modifier.border(
+                            width = 1.dp,
+                            color = Ink.TextDim.copy(alpha = 0.35f),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                    }
+                )
+                .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             Text(
                 label,

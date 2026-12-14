@@ -557,7 +557,7 @@ fun HomeScreen() {
                         label = "pauseBtnText"
                     )
                     BouncyClickable(
-                        onClick = { if (running!!.paused) resumeTimer() else pauseTimer() },
+                        onClick = { running?.let { r -> if (r.paused) resumeTimer() else pauseTimer() } },
                         modifier = Modifier.weight(1f)
                     ) {
                         Box(
