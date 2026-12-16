@@ -12,7 +12,11 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.view.WindowCompat
+import com.timegrain.R
 
 /** 一套调色板 */
 data class Palette(
@@ -79,6 +83,9 @@ val LightPalette = Palette(
 )
 
 val LocalPalette = staticCompositionLocalOf { DarkPalette }
+
+/** 衬线标题字体：Noto Serif SC 子集（OFL），只含标题/节气/月相用到的字，约 19KB，不随系统缺失而失效 */
+val AppSerif = FontFamily(Font(R.font.noto_serif_sc_semi, weight = FontWeight.SemiBold))
 
 /** 主题色访问器，随当前主题切换。只能在 Composable 中读取。 */
 object Ink {

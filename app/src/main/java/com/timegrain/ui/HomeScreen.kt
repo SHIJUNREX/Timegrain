@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,7 +64,9 @@ import com.timegrain.service.TimerService
 import com.timegrain.ui.components.AmbientGlow
 import com.timegrain.ui.components.AnimatedNumberText
 import com.timegrain.ui.components.BouncyClickable
+import com.timegrain.ui.components.RevealOnce
 import com.timegrain.ui.components.GlassCard
+import com.timegrain.ui.theme.AppSerif
 import com.timegrain.ui.theme.Ink
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -336,12 +339,15 @@ fun HomeScreen() {
                 .padding(horizontal = 18.dp)
         ) {
             Spacer(Modifier.height(14.dp))
-            Text(
-                "TimeGrain",
-                fontSize = 26.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Ink.Text
-            )
+            RevealOnce {
+                Text(
+                    "TimeGrain",
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = AppSerif,
+                    color = Ink.Text
+                )
+            }
             Text(
                 "把时间变成看得见的积累",
                 fontSize = 12.sp,

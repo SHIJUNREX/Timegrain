@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -165,9 +166,17 @@ fun AmbientGlow(modifier: Modifier = Modifier) {
     val sapphire = palette.cyan
     val mauve = palette.purple
     val lavender = palette.indigo
+    val rose = palette.red
+    val amber = palette.orange
     val bg = palette.bg
+    val isDark = palette.isDark
     // 背景压暗，让卡片浮起来（浅色只需极弱的层次）
-    val base = if (palette.isDark) 0.13f else 0.05f
+    val base = if (isDark) 0.13f else 0.05f
+    // 浮动微尘：固定随机点，静态绘制一次，不耗电
+    val dust = remember(isDark) {
+        val rnd = Random(20261216)
+        List(22) { Triple(rnd.nextFloat(), rnd.nextFloat(), rnd.nextFloat()) }
+    }
     androidx.compose.foundation.Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
@@ -186,6 +195,59 @@ fun AmbientGlow(modifier: Modifier = Modifier) {
                 ),
                 radius = radius,
                 center = center
+            )
+        }
+
+        // 棱镜暖光：右上玫瑰、左下琥珀，薄薄一层
+        listOf(
+            Triple(Offset(w * 0.92f, h * 0.04f), w * 0.85f, rose),
+            Triple(Offset(w * 0.08f, h * 0.78f), w * 0.8f, amber)
+        ).forEach { (center, radius, color) ->
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(color.copy(alpha = base * 0.55f), Color.Transparent),
+                    center = center,
+                    radius = radius
+                ),
+                radius = radius,
+                center = center
+            )
+        }
+
+        // 棱镜光带：一条斜向的柔光
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    sapphire.copy(alpha = if (isDark) 0.06f else 0.08f),
+                    mauve.copy(alpha = if (isDark) 0.05f else 0.07f),
+                    Color.Transparent
+                ),
+                start = Offset(w * 0.75f, 0f),
+                end = Offset(w * 0.15f, h * 0.7f)
+            )
+        )
+
+        // 浮动微尘：很淡的小光点
+        val dustAlpha = if (isDark) 0.22f else 0.10f
+        val dustColor = if (isDark) Color.White else palette.text
+        dust.forEach { (fx, fy, fr) ->
+            val c = Offset(w * fx, h * fy)
+            val r = w * (0.0009f + fr * 0.0016f)
+            val a = dustAlpha * (0.4f + fr * 0.6f)
+            drawCircle(
+                color = dustColor.copy(alpha = a),
+                radius = r,
+                center = c
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(dustColor.copy(alpha = a * 0.35f), Color.Transparent),
+                    center = c,
+                    radius = r * 4f
+                ),
+                radius = r * 4f,
+                center = c
             )
         }
 
@@ -256,6 +318,21 @@ fun SectionTitle(text: String, trailing: String? = null) {
             Text(text = trailing, color = Ink.TextSub, fontSize = 13.sp)
         }
     }
+}
+
+/** 标题入场：淡入 + 微微上移，只播一次（和页面切换的淡入错开，不拖沓） */
+@Composable
+fun RevealOnce(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 4 },
+        modifier = modifier
+    ) { content() }
 }
 
 /** 数字变化时做一次轻快的过渡，数字不会硬跳；只在文本变化时才触发动画 */

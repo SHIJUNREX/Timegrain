@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.timegrain.ui
 
 import androidx.compose.foundation.Canvas
@@ -13,11 +15,14 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -33,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
@@ -40,9 +46,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.timegrain.data.CalendarInfo
 import com.timegrain.data.Category
 import com.timegrain.data.HourEnergy
 import com.timegrain.data.Prefs
@@ -53,8 +61,12 @@ import com.timegrain.data.TimeUtils
 import com.timegrain.ui.components.AmbientGlow
 import com.timegrain.ui.components.AnimatedNumberText
 import com.timegrain.ui.components.GlassCard
+import com.timegrain.ui.components.RevealOnce
+import com.timegrain.ui.components.liquidGlass
 import com.timegrain.ui.components.SectionTitle
+import com.timegrain.ui.theme.AppSerif
 import com.timegrain.ui.theme.Ink
+import com.timegrain.ui.theme.LocalPalette
 import java.util.Calendar
 
 @Composable
@@ -80,6 +92,14 @@ fun StatsScreen() {
     val monthLabel = remember {
         val c = java.util.Calendar.getInstance()
         "${c.get(java.util.Calendar.YEAR)} 年 ${c.get(java.util.Calendar.MONTH) + 1} 月"
+    }
+    val calendarMarks = remember {
+        val c = java.util.Calendar.getInstance()
+        CalendarInfo.marks(
+            c.get(java.util.Calendar.YEAR),
+            c.get(java.util.Calendar.MONTH),
+            c.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+        )
     }
 
     // 先出汇总卡片，图表数据稍后算
@@ -117,7 +137,7 @@ fun StatsScreen() {
                 .padding(horizontal = 18.dp)
         ) {
             Spacer(Modifier.height(14.dp))
-            Text("统计", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Ink.Text)
+            RevealOnce { Text("统计", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, fontFamily = AppSerif, color = Ink.Text) }
             Text("你的努力，看得见", fontSize = 12.sp, color = Ink.TextSub)
             Spacer(Modifier.height(18.dp))
 
@@ -182,8 +202,54 @@ fun StatsScreen() {
             }
 
             Spacer(Modifier.height(12.dp))
-            GlassCard(Modifier.fillMaxWidth()) {
-                SectionTitle(monthLabel, "按天看")
+            // 月历卡片：Android 13+ 挂 AGSL 液态玻璃（其他版本自动回退）
+            GlassCard(Modifier.fillMaxWidth().liquidGlass()) {
+                // 挂历式标题：衬线大字 + 节气/月相小字
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        monthLabel,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = AppSerif,
+                        color = Ink.Text,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("按天看", fontSize = 13.sp, color = Ink.TextSub)
+                }
+                if (calendarMarks.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    // FlowRow：大字体放不下时整项换行，不会把「满月 24日」拆开
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        calendarMarks.forEach { mark ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (mark.name == "新月" || mark.name == "满月") {
+                                    val full = mark.name == "满月"
+                                    Box(
+                                        Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .then(
+                                                if (full) Modifier.background(Ink.Cyan)
+                                                else Modifier.border(1.dp, Ink.Cyan, CircleShape)
+                                            )
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                }
+                                Text(
+                                    "${mark.name} ${mark.day}日",
+                                    fontSize = 12.sp,
+                                    fontFamily = AppSerif,
+                                    color = Ink.TextSub,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
                 MonthCalendar(monthHeat)
             }
@@ -405,9 +471,14 @@ private fun MonthCalendar(heat: Map<Int, Long>) {
     val cal = remember { java.util.Calendar.getInstance() }
     val daysInMonth = remember { cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH) }
     val today = remember { cal.get(java.util.Calendar.DAY_OF_MONTH) }
-    val maxV = (heat.values.maxOrNull() ?: 0L).coerceAtLeast(1L)
     val base = Ink.Cyan
-    val empty = Ink.CardHi
+    val isDarkTheme = LocalPalette.current.isDark
+    // 小格子里的字号按 dp 固定（手动抵消系统字体缩放），格子高度则随内容自适应，窄屏/大字号都不会裁字
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val dayFontSize = (11f / fontScale).sp
+    val dayLineHeight = (12f / fontScale).sp
+    val timeFontSize = (9f / fontScale).sp
+    val timeLineHeight = (10f / fontScale).sp
 
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {
@@ -427,41 +498,57 @@ private fun MonthCalendar(heat: Map<Int, Long>) {
             if (day > daysInMonth) break
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (dow in 0 until 7) {
-                    Box(Modifier.weight(1f).aspectRatio(1f)) {
+                    Box(Modifier.weight(1f).height(46.dp)) {
                         when {
                             week == 0 && dow < firstWeekday -> Unit
                             day > daysInMonth -> Unit
                             else -> {
                                 val v = heat[day] ?: 0L
-                                val alpha = if (v <= 0L) 0f else (0.28f + 0.72f * (v.toFloat() / maxV))
-                                Box(
-                                    Modifier
-                                        .fillMaxSize()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (v > 0L) base.copy(alpha = alpha) else empty.copy(alpha = 0.45f))
-                                )
-                                Column(
-                                    Modifier.align(Alignment.Center),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        "$day",
-                                        color = if (v > 0L) Color(0xFF1E1E2E) else Ink.TextDim,
-                                        fontSize = 11.sp
-                                    )
-                                    if (v > 0L) {
-                                        Text(
-                                            if (v < 60_000L) "<1 分" else "${v / 60_000L} 分",
-                                            color = Color(0xFF1E1E2E).copy(alpha = 0.75f),
-                                            fontSize = 7.sp
-                                        )
-                                    }
+                                val recorded = v > 0L
+                                val isToday = day == today
+                                // 极简：今天整格主色实底；有记录（非今天）柔和青色；没记录不画底
+                                val fillAlpha = when {
+                                    isToday -> 1f
+                                    recorded -> if (isDarkTheme) 0.52f else 0.26f
+                                    else -> 0f
                                 }
-                                if (day == today) {
+                                if (fillAlpha > 0f) {
                                     Box(
                                         Modifier
-                                            .fillMaxSize()
-                                            .border(1.5.dp, Ink.Cyan, RoundedCornerShape(8.dp))
+                                            .matchParentSize()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(base.copy(alpha = fillAlpha))
+                                    )
+                                }
+                                // 日期数字放正中：今天/有记录加粗；没记录的日期统一一个柔和的灰，不再区分周末
+                                val dayColor = when {
+                                    isToday -> if (isDarkTheme) Color(0xFF11111B) else Color(0xFFF5F7FA)
+                                    recorded -> Ink.Text
+                                    else -> Ink.TextSub.copy(alpha = 0.72f)
+                                }
+                                Text(
+                                    "$day",
+                                    color = dayColor,
+                                    fontSize = dayFontSize,
+                                    lineHeight = dayLineHeight,
+                                    fontWeight = if (recorded || isToday) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.align(Alignment.Center)
+                                )
+                                // 时长小字放在下半部的中间（距底约 1/4 格高）
+                                if (recorded) {
+                                    Text(
+                                        if (v < 60_000L) "<1MIN" else "${v / 60_000L}MIN",
+                                        color = if (isToday) dayColor.copy(alpha = 0.75f) else Ink.Text.copy(alpha = 0.62f),
+                                        fontSize = timeFontSize,
+                                        lineHeight = timeLineHeight,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .padding(bottom = 6.dp, start = 1.dp, end = 1.dp)
                                     )
                                 }
                                 day++

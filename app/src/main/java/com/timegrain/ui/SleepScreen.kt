@@ -1,4 +1,4 @@
-﻿package com.timegrain.ui
+package com.timegrain.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,7 +47,9 @@ import com.timegrain.ui.components.AmbientGlow
 import com.timegrain.ui.components.BouncyClickable
 import com.timegrain.ui.components.GlassCard
 import com.timegrain.ui.components.NumberWheel
+import com.timegrain.ui.components.RevealOnce
 import com.timegrain.ui.components.SectionTitle
+import com.timegrain.ui.theme.AppSerif
 import com.timegrain.ui.theme.Ink
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -95,7 +98,7 @@ fun SleepScreen(
                 .padding(horizontal = 18.dp)
         ) {
             Spacer(Modifier.height(14.dp))
-            Text("睡眠", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = Ink.Text)
+            RevealOnce { Text("睡眠", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, fontFamily = AppSerif, color = Ink.Text) }
             Text("记下来，才好调作息", fontSize = 12.sp, color = Ink.TextSub)
             Spacer(Modifier.height(18.dp))
 
