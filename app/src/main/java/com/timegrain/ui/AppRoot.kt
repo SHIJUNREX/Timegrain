@@ -66,6 +66,8 @@ fun AppRoot(themeMode: Int, onThemeChange: (Int) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(2) }
     var showWake by remember { mutableStateOf(false) }
     var sleepRefresh by remember { mutableIntStateOf(0) }
+    // 刚保存的那条睡眠记录，等自评弹窗用
+    var qualityId by remember { mutableStateOf<Long?>(null) }
     val hazeState = remember { HazeState() }
 
     // 睡前点了「我睡了」，第二天打开 App：跳出来问几点醒的
@@ -109,7 +111,21 @@ fun AppRoot(themeMode: Int, onThemeChange: (Int) -> Unit) {
         if (showWake) {
             WakeDialog(
                 onDismiss = { showWake = false },
-                onSaved = { sleepRefresh++ }
+                onSaved = { savedId ->
+                    sleepRefresh++
+                    // 起床保存后按设置决定要不要接着问睡眠质量
+                    if (savedId > 0L && Prefs.sleepQualityPromptEnabled(context)) qualityId = savedId
+                }
+            )
+        }
+        qualityId?.let { id ->
+            SleepQualityDialog(
+                sleepId = id,
+                onDismiss = { qualityId = null },
+                onSaved = {
+                    sleepRefresh++
+                    qualityId = null
+                }
             )
         }
     }

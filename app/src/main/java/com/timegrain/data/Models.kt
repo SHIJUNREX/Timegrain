@@ -50,7 +50,9 @@ data class SleepRecord(
     val wakeMillis: Long,
     val durationMillis: Long,
     /** 躺上床到真正睡着的时间，实际入睡 = bedMillis 已扣掉这段 */
-    val restMillis: Long = 0L
+    val restMillis: Long = 0L,
+    /** 起床后的自评：0=没评，1=很差 … 5=超棒 */
+    val quality: Int = 0
 )
 
 /** 周报数据 */
@@ -60,7 +62,14 @@ data class WeeklyReport(    val thisWeekMillis: Long,
     val bestDayLabel: String,
     val bestDayMillis: Long,
     val topCategoryName: String,
-    val topCategoryMillis: Long
+    val topCategoryMillis: Long,
+    /** 本周（按起床日）有睡眠记录的夜晚数 */
+    val sleepNights: Int = 0,
+    /** 本周平均每晚睡了多久 */
+    val sleepAvgMillis: Long = 0L,
+    /** 本周达标晚数（按当前睡眠目标） */
+    val sleepGoalNights: Int = 0,
+    val sleepGoalMinutes: Int = 450
 )
 
 
@@ -69,5 +78,9 @@ data class AchievementStats(
     val totalMillis: Long,
     val streak: Int,
     val maxDayMillis: Long,
-    val sessionCount: Int
+    val sessionCount: Int,
+    /** 连续有睡眠记录的夜晚数（按起床日，今天还没记就从昨晚算） */
+    val sleepStreak: Int = 0,
+    /** 连续早睡（20:00–23:30 入睡）的夜晚数 */
+    val earlySleepStreak: Int = 0
 )

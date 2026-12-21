@@ -23,7 +23,11 @@ object Achievements {
         AchievementDef("s30", "三十天", "连续记录 30 天", "💎") { it.streak >= 30 },
         AchievementDef("d4", "专注四小时", "单日累计 4 小时", "🎯") { it.maxDayMillis >= 4 * 3_600_000L },
         AchievementDef("d8", "埋头八小时", "单日累计 8 小时", "🏆") { it.maxDayMillis >= 8 * 3_600_000L },
-        AchievementDef("c100", "一百次计时", "完成 100 次计时", "⏱️") { it.sessionCount >= 100 }
+        AchievementDef("c100", "一百次计时", "完成 100 次计时", "⏱️") { it.sessionCount >= 100 },
+        AchievementDef("sleep3", "晚安三连", "连续记录 3 晚睡眠", "🌙") { it.sleepStreak >= 3 },
+        AchievementDef("sleep7", "安睡一周", "连续记录 7 晚睡眠", "🛌") { it.sleepStreak >= 7 },
+        AchievementDef("early3", "早睡三连", "连续 3 晚在 23:30 前入睡", "🌜") { it.earlySleepStreak >= 3 },
+        AchievementDef("early7", "早睡一周", "连续 7 晚在 23:30 前入睡", "🌟") { it.earlySleepStreak >= 7 }
     )
 
     fun byId(id: String): AchievementDef? = all.find { it.id == id }

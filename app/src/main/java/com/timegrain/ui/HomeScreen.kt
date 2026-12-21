@@ -796,6 +796,34 @@ private fun WeeklyDialog(report: com.timegrain.data.WeeklyReport, onDismiss: () 
                     Text(report.topCategoryName, fontSize = 14.sp, color = Ink.Text)
                 }
             }
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.CardHi.copy(alpha = 0.6f)))
+            Spacer(Modifier.height(12.dp))
+            // 周报里的睡眠：独立一块，和学习时长分开看
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("睡眠", fontSize = 11.sp, color = Ink.TextDim)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    if (report.sleepNights > 0) "本周 ${report.sleepNights} 晚 · 目标 ${sleepGoalLabel(report.sleepGoalMinutes)}"
+                    else "目标 ${sleepGoalLabel(report.sleepGoalMinutes)}",
+                    fontSize = 10.sp,
+                    color = Ink.TextDim
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            if (report.sleepNights > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "平均每晚 ${TimeUtils.formatDuration(report.sleepAvgMillis)}",
+                        fontSize = 14.sp,
+                        color = Ink.Sleep
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text("达标 ${report.sleepGoalNights} 晚", fontSize = 12.sp, color = Ink.Sleep)
+                }
+            } else {
+                Text("本周还没有睡眠记录", fontSize = 11.sp, color = Ink.TextSub)
+            }
             Spacer(Modifier.height(16.dp))
             BouncyClickable(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                 Box(

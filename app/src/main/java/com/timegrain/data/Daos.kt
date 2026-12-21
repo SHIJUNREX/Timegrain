@@ -132,6 +132,24 @@ interface SleepDao {
     @Insert
     suspend fun insert(r: SleepRecord): Long
 
+    /** 只改起床自评（0 = 清掉评价） */
+    @Query("UPDATE sleep_records SET quality = :quality WHERE id = :id")
+    suspend fun updateQuality(id: Long, quality: Int)
+
+    /** 编辑一条睡眠记录（补记时改时间/入睡用时/自评） */
+    @Query(
+        "UPDATE sleep_records SET bedMillis = :bedMillis, wakeMillis = :wakeMillis, " +
+            "durationMillis = :durationMillis, restMillis = :restMillis, quality = :quality WHERE id = :id"
+    )
+    suspend fun update(
+        id: Long,
+        bedMillis: Long,
+        wakeMillis: Long,
+        durationMillis: Long,
+        restMillis: Long,
+        quality: Int
+    )
+
     @Query("SELECT * FROM sleep_records WHERE wakeMillis >= :from ORDER BY wakeMillis ASC")
     suspend fun since(from: Long): List<SleepRecord>
 

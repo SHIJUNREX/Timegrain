@@ -127,6 +127,10 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
     // 结束补记
     var endCapture by remember { mutableStateOf(Prefs.endCaptureEnabled(context)) }
     var energySummary by remember { mutableStateOf(Prefs.energySummaryEnabled(context)) }
+    // 睡眠
+    var sleepGoalMinutes by remember { mutableIntStateOf(Prefs.sleepGoalMinutes(context)) }
+    var sleepQualityPrompt by remember { mutableStateOf(Prefs.sleepQualityPromptEnabled(context)) }
+    var showSleepGoal by remember { mutableStateOf(false) }
 
     // 弹窗状态
     var wheel by remember { mutableStateOf<WheelConfig?>(null) }
@@ -362,6 +366,32 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                         }
                     )
                 }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            GlassCard(Modifier.fillMaxWidth()) {
+                SectionTitle("睡眠")
+                Spacer(Modifier.height(4.dp))
+                SettingRow("睡眠目标", sleepGoalLabel(sleepGoalMinutes)) { showSleepGoal = true }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("起床后问睡眠质量", fontSize = 13.sp, color = Ink.Text)
+                        Text("点「我起了」保存后弹出自评，可随时关掉", fontSize = 10.sp, color = Ink.TextSub)
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = sleepQualityPrompt,
+                        onCheckedChange = {
+                            sleepQualityPrompt = it
+                            Prefs.setSleepQualityPromptEnabled(context, it)
+                        }
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "睡眠目标只用于达标统计；不评也能在睡眠记录里手动补评或补记。",
+                    fontSize = 10.sp,
+                    color = Ink.TextSub
+                )
             }
 
             Spacer(Modifier.height(12.dp))
@@ -614,6 +644,8 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                         annualGoalHours = Prefs.annualGoal(context)
                         endCapture = Prefs.endCaptureEnabled(context)
                         energySummary = Prefs.energySummaryEnabled(context)
+                        sleepGoalMinutes = Prefs.sleepGoalMinutes(context)
+                        sleepQualityPrompt = Prefs.sleepQualityPromptEnabled(context)
                         onThemeChange(Prefs.themeMode(context))
                         reloadKey++
                     }
@@ -631,6 +663,17 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                         repo.deleteCategory(cat.id)
                         reloadKey++
                     }
+                }
+            )
+        }
+        if (showSleepGoal) {
+            SleepGoalDialog(
+                current = sleepGoalMinutes,
+                onDismiss = { showSleepGoal = false },
+                onSaved = { v ->
+                    Prefs.setSleepGoalMinutes(context, v)
+                    sleepGoalMinutes = Prefs.sleepGoalMinutes(context)
+                    showSleepGoal = false
                 }
             )
         }

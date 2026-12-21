@@ -18,6 +18,7 @@ class TimeRepository private constructor(context: Context) {
             }
     }
     private val db = AppDatabase.get(context)
+    private val appContext = context.applicationContext
     private val categoryDao = db.categoryDao()
     private val sessionDao = db.sessionDao()
     private val sleepDao = db.sleepDao()
@@ -163,12 +164,17 @@ class TimeRepository private constructor(context: Context) {
     }
 
     /** 成就统计：SQL 聚合，不把每条记录都建成对象 */
-    suspend fun achievementStats(): AchievementStats = AchievementStats(
-        totalMillis = sessionDao.totalMillis(),
-        streak = streakFromDays(recentDays()),
-        maxDayMillis = sessionDao.maxDayMillis(),
-        sessionCount = sessionDao.totalCount()
-    )
+    suspend fun achievementStats(): AchievementStats {
+        val sleeps = runCatching { sleepDao.allRecords() }.getOrDefault(emptyList())
+        return AchievementStats(
+            totalMillis = sessionDao.totalMillis(),
+            streak = streakFromDays(recentDays()),
+            maxDayMillis = sessionDao.maxDayMillis(),
+            sessionCount = sessionDao.totalCount(),
+            sleepStreak = SleepAnalysis.sleepStreak(sleeps),
+            earlySleepStreak = SleepAnalysis.earlySleepStreak(sleeps)
+        )
+    }
 
     /** 生成本周周报：和上周比、最佳日、最投入的分类 */
     suspend fun weeklyReport(): WeeklyReport {
@@ -200,6 +206,15 @@ class TimeRepository private constructor(context: Context) {
         val catName = topCat?.let { e -> categoriesForHistory().find { it.id == e.key }?.name } ?: "—"
         val catMillis = topCat?.value ?: 0L
 
+        // 睡眠：按起床日归夜，只算本周（周一到现在）
+        val sleepThisWeek = runCatching { sleepDao.since(weekStart) }
+            .getOrDefault(emptyList())
+            .filter { it.wakeMillis <= now }
+        val sleepNights = SleepAnalysis.nights(sleepThisWeek)
+        val sleepAvg = if (sleepNights.isEmpty()) 0L else sleepNights.sumOf { it.durationMillis } / sleepNights.size
+        val sleepGoalMinutes = Prefs.sleepGoalMinutes(appContext)
+        val sleepGoalNights = sleepNights.count { it.durationMillis >= sleepGoalMinutes * 60_000L }
+
         return WeeklyReport(
             thisWeekMillis = thisWeek.sumOf { it.durationMillis },
             lastWeekMillis = lastWeek.sumOf { it.durationMillis },
@@ -207,7 +222,11 @@ class TimeRepository private constructor(context: Context) {
             bestDayLabel = bestDayLabel,
             bestDayMillis = bestDayMillis,
             topCategoryName = catName,
-            topCategoryMillis = catMillis
+            topCategoryMillis = catMillis,
+            sleepNights = sleepNights.size,
+            sleepAvgMillis = sleepAvg,
+            sleepGoalNights = sleepGoalNights,
+            sleepGoalMinutes = sleepGoalMinutes
         )
     }
 
@@ -216,14 +235,31 @@ class TimeRepository private constructor(context: Context) {
 
     // ---------- 睡眠（独立存储，不算进学习统计） ----------
 
-    suspend fun addSleep(bedMillis: Long, wakeMillis: Long, restMillis: Long = 0L): Long = sleepDao.insert(
+    suspend fun addSleep(bedMillis: Long, wakeMillis: Long, restMillis: Long = 0L, quality: Int = 0): Long = sleepDao.insert(
         SleepRecord(
             bedMillis = bedMillis,
             wakeMillis = wakeMillis,
             durationMillis = (wakeMillis - bedMillis).coerceAtLeast(0L),
-            restMillis = restMillis
+            restMillis = restMillis,
+            quality = quality.coerceIn(0, 5)
         )
     )
+
+    /** 只改一条睡眠记录的起床自评（0 = 清掉） */
+    suspend fun updateSleepQuality(id: Long, quality: Int) =
+        sleepDao.updateQuality(id, quality.coerceIn(0, 5))
+
+    /** 编辑一条睡眠记录（手动补记/改时间） */
+    suspend fun updateSleep(id: Long, bedMillis: Long, wakeMillis: Long, restMillis: Long, quality: Int) {
+        sleepDao.update(
+            id = id,
+            bedMillis = bedMillis,
+            wakeMillis = wakeMillis,
+            durationMillis = (wakeMillis - bedMillis).coerceAtLeast(0L),
+            restMillis = restMillis.coerceAtLeast(0L),
+            quality = quality.coerceIn(0, 5)
+        )
+    }
 
     /** 最近若干天起床的睡眠记录，按起床时间正序 */
     suspend fun sleepSince(from: Long): List<SleepRecord> = sleepDao.since(from)

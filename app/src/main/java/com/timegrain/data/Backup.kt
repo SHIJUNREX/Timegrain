@@ -62,6 +62,7 @@ object Backup {
                     .put("wakeMillis", s.wakeMillis)
                     .put("durationMillis", s.durationMillis)
                     .put("restMillis", s.restMillis)
+                    .put("quality", s.quality)
             )
         }
         root.put("sleepRecords", sleepArr)
@@ -77,6 +78,8 @@ object Backup {
                 .put("defaultMode", Prefs.defaultMode(context))
                 .put("annualGoalEnabled", Prefs.annualGoalEnabled(context))
                 .put("annualGoal", Prefs.annualGoal(context))
+                .put("sleepGoalMinutes", Prefs.sleepGoalMinutes(context))
+                .put("sleepQualityPrompt", Prefs.sleepQualityPromptEnabled(context))
         )
 
         return root.toString(2)
@@ -130,7 +133,8 @@ object Backup {
                 bedMillis = o.optLong("bedMillis"),
                 wakeMillis = o.optLong("wakeMillis"),
                 durationMillis = o.optLong("durationMillis"),
-                restMillis = o.optLong("restMillis", 0)
+                restMillis = o.optLong("restMillis", 0),
+                quality = o.optInt("quality", 0)
             )
         }
 
@@ -143,6 +147,8 @@ object Backup {
             if (s.has("defaultMode")) Prefs.setDefaultMode(context, s.optInt("defaultMode"))
             if (s.has("annualGoalEnabled")) Prefs.setAnnualGoalEnabled(context, s.optBoolean("annualGoalEnabled"))
             if (s.has("annualGoal")) Prefs.setAnnualGoal(context, s.optInt("annualGoal"))
+            if (s.has("sleepGoalMinutes")) Prefs.setSleepGoalMinutes(context, s.optInt("sleepGoalMinutes"))
+            if (s.has("sleepQualityPrompt")) Prefs.setSleepQualityPromptEnabled(context, s.optBoolean("sleepQualityPrompt"))
         }
 
         TimeRepository.get(context).importData(categories, sessions, sleeps)

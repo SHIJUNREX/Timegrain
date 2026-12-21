@@ -118,6 +118,8 @@ object Prefs {
         p(context).edit().putBoolean(KEY_ENERGY_SUMMARY, v).apply()
     }
     private const val KEY_SLEEP_START = "sleep_started_at"
+    private const val KEY_SLEEP_GOAL = "sleep_goal_minutes"
+    private const val KEY_SLEEP_QUALITY_PROMPT = "sleep_quality_prompt"
 
     const val THEME_SYSTEM = 0
     const val THEME_DARK = 1
@@ -218,5 +220,18 @@ object Prefs {
 
     fun setSleepStartedAt(context: Context, v: Long) {
         p(context).edit().putLong(KEY_SLEEP_START, v).apply()
+    }
+
+    /** 每晚睡眠目标（分钟），默认 7.5 小时；限制在 4–12 小时 */
+    fun sleepGoalMinutes(context: Context): Int = p(context).getInt(KEY_SLEEP_GOAL, 450)
+    fun setSleepGoalMinutes(context: Context, v: Int) {
+        p(context).edit().putInt(KEY_SLEEP_GOAL, v.coerceIn(240, 720)).apply()
+    }
+
+    /** 起床记完后是否自动问睡眠质量，默认开 */
+    fun sleepQualityPromptEnabled(context: Context): Boolean =
+        p(context).getBoolean(KEY_SLEEP_QUALITY_PROMPT, true)
+    fun setSleepQualityPromptEnabled(context: Context, v: Boolean) {
+        p(context).edit().putBoolean(KEY_SLEEP_QUALITY_PROMPT, v).apply()
     }
 }
