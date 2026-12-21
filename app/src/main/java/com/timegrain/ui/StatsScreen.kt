@@ -213,7 +213,7 @@ fun StatsScreen() {
             Spacer(Modifier.height(12.dp))
             // 月历卡片：Android 13+ 挂 AGSL 液态玻璃（其他版本自动回退）
             GlassCard(Modifier.fillMaxWidth().liquidGlass()) {
-                // 挂历式标题：衬线大字 + 节气/月相小字
+                // 挂历式标题：衬线大字
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         monthLabel,
@@ -223,44 +223,10 @@ fun StatsScreen() {
                         color = Ink.Text,
                         modifier = Modifier.weight(1f)
                     )
-                    Text("按天看", fontSize = 13.sp, color = Ink.TextSub)
-                }
-                if (calendarMarks.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    // FlowRow：大字体放不下时整项换行，不会把「满月 24日」拆开
-                    androidx.compose.foundation.layout.FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        calendarMarks.forEach { mark ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (mark.name == "新月" || mark.name == "满月") {
-                                    val full = mark.name == "满月"
-                                    Box(
-                                        Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .then(
-                                                if (full) Modifier.background(Ink.Cyan)
-                                                else Modifier.border(1.dp, Ink.Cyan, CircleShape)
-                                            )
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                }
-                                Text(
-                                    "${mark.name} ${mark.day}日",
-                                    fontSize = 12.sp,
-                                    fontFamily = AppSerif,
-                                    color = Ink.TextSub,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
                 }
                 Spacer(Modifier.height(12.dp))
-                MonthCalendar(monthHeat)
+                // 节气/月相直接标在日期数字上方，格子里看
+                MonthCalendar(monthHeat, calendarMarks)
             }
 
             Spacer(Modifier.height(12.dp))
@@ -471,7 +437,11 @@ fun milestoneOf(millis: Long): String {
 
 
 @Composable
-private fun MonthCalendar(heat: Map<Int, Long>) {
+private fun MonthCalendar(heat: Map<Int, Long>, marks: List<CalendarInfo.Mark> = emptyList()) {
+    // 同一天可能既是节气又是新月/满月：用「·」连起来放在数字上方
+    val markByDay = remember(marks) {
+        marks.groupBy { it.day }.mapValues { e -> e.value.joinToString("·") { it.name } }
+    }
     val firstWeekday = remember {
         val c = java.util.Calendar.getInstance()
         c.set(java.util.Calendar.DAY_OF_MONTH, 1)
@@ -488,6 +458,8 @@ private fun MonthCalendar(heat: Map<Int, Long>) {
     val dayLineHeight = (12f / fontScale).sp
     val timeFontSize = (9f / fontScale).sp
     val timeLineHeight = (10f / fontScale).sp
+    val markFontSize = (7.5f / fontScale).sp
+    val markLineHeight = (8.5f / fontScale).sp
 
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {
@@ -545,6 +517,23 @@ private fun MonthCalendar(heat: Map<Int, Long>) {
                                     softWrap = false,
                                     modifier = Modifier.align(Alignment.Center)
                                 )
+                                // 节气/月相小字放在日期数字上方
+                                val markName = markByDay[day]
+                                if (markName != null) {
+                                    Text(
+                                        markName,
+                                        color = dayColor.copy(alpha = 0.78f),
+                                        fontSize = markFontSize,
+                                        lineHeight = markLineHeight,
+                                        fontFamily = AppSerif,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .align(Alignment.TopCenter)
+                                            .padding(top = 3.dp, start = 1.dp, end = 1.dp)
+                                    )
+                                }
                                 // 时长小字放在下半部的中间（距底约 1/4 格高）
                                 if (recorded) {
                                     Text(
