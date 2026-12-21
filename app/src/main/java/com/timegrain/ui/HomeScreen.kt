@@ -159,6 +159,22 @@ fun HomeScreen() {
     val runningCat = historyCategories.find { it.id == running?.categoryId }
         ?: categories.find { it.id == running?.categoryId }
 
+    // 后台自动收工的（番茄到点 / 暂停超时）回前台补弹补记卡：
+    // 只认两分钟内结束、且没评过分的那条，避免把很久以前的记录翻出来问
+    suspend fun maybeShowAutoCapture() {
+        if (!Prefs.endCaptureEnabled(context) || captureId != 0L || showCapture) return
+        val latest = runCatching { repo.latestSession() }.getOrNull()
+        if (latest != null && latest.energy == 0 && latest.task.isBlank() &&
+            System.currentTimeMillis() - latest.endMillis < 120_000L
+        ) {
+            captureId = latest.id
+            captureMinutes = latest.durationMillis / 60_000L
+            captureTask = ""
+            captureEnergy = 0
+            showCapture = true
+        }
+    }
+
     // 从后台切回来时补一次：服务可能在后台结算了计时并攒下待提示的成就
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         scope.launch {
@@ -171,6 +187,7 @@ fun HomeScreen() {
                         running = null
                         todayTotal = repo.todayTotal()
                         streak = repo.streak()
+                        maybeShowAutoCapture()
                     }
                 } else {
                     running = snap
@@ -194,27 +211,23 @@ fun HomeScreen() {
                 val pendingDefs = runCatching { AchievementTracker.consumePending(context) }
                     .getOrDefault(emptyList())
                 if (pendingDefs.isNotEmpty()) unlockQueue = unlockQueue + pendingDefs
-                // 后台自动收工的（番茄到点 / 暂停超时），回前台也弹补记卡。
-                // 只认两分钟内结束、且没评过分的那条，避免把很久以前的记录翻出来问
-                if (Prefs.endCaptureEnabled(context) && captureId == 0L && !showCapture) {
-                    val latest = runCatching { repo.latestSession() }.getOrNull()
-                    if (latest != null && latest.energy == 0 && latest.task.isBlank() &&
-                        System.currentTimeMillis() - latest.endMillis < 120_000L
-                    ) {
-                        captureId = latest.id
-                        captureMinutes = latest.durationMillis / 60_000L
-                        captureTask = ""
-                        captureEnergy = 0
-                        showCapture = true
-                    }
-                }
+                maybeShowAutoCapture()
                 return@LaunchedEffect
             }
         }
     }
 
     fun doStartTimer() {
-        // 补记卡没处理就直接开始，算跳过
+        // 补记卡填了内容还没提交就直接开始：先把内容存回刚才那条记录，别丢
+        val pendingCaptureId = captureId
+        val pendingTask = captureTask.trim()
+        val pendingEnergy = captureEnergy
+        if (pendingCaptureId > 0L && (pendingEnergy > 0 || pendingTask.isNotBlank())) {
+            scope.launch {
+                runCatching { repo.updateSessionMeta(pendingCaptureId, pendingEnergy, pendingTask) }
+            }
+        }
+        // 补记卡没填内容就直接开始，算跳过
         showCapture = false
         captureId = 0L
         captureTask = ""

@@ -25,6 +25,10 @@ interface CategoryDao {
     /** 未归档分类数量（至少保留一个） */
     @Query("SELECT COUNT(*) FROM categories WHERE archived = 0")
     suspend fun activeCount(): Int
+
+    /** 恢复备份时同步同名分类的颜色/排序/归档状态 */
+    @Query("UPDATE categories SET colorHex = :colorHex, sortOrder = :sortOrder, archived = :archived WHERE id = :id")
+    suspend fun updateMeta(id: Long, colorHex: String, sortOrder: Int, archived: Boolean)
 }
 
 @Dao

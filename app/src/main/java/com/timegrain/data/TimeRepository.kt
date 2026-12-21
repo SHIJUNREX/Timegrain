@@ -34,8 +34,11 @@ class TimeRepository private constructor(context: Context) {
     suspend fun categories(): List<Category> = categoryDao.all()
 
     suspend fun addCategory(name: String, colorHex: String): Long {
+        val all = categoryDao.allIncludingArchived()
+        // 重名会让备份按名字映射时混淆，直接拒绝（返回 -1）
+        if (all.any { it.name == name }) return -1L
         // sortOrder 要把已归档的也算上，避免和旧分类的排序值撞车
-        val maxOrder = categoryDao.allIncludingArchived().maxOfOrNull { it.sortOrder } ?: -1
+        val maxOrder = all.maxOfOrNull { it.sortOrder } ?: -1
         return categoryDao.insert(
             Category(name = name, colorHex = colorHex, sortOrder = maxOrder + 1)
         )
@@ -277,9 +280,16 @@ class TimeRepository private constructor(context: Context) {
             val existing = categoryDao.allIncludingArchived().associateBy { it.name }
             val nameToId = HashMap<String, Long>()
             categories.forEach { c ->
-                nameToId[c.name] = existing[c.name]?.id ?: categoryDao.insert(
-                    Category(name = c.name, colorHex = c.colorHex, sortOrder = c.sortOrder, archived = c.archived)
-                )
+                val old = existing[c.name]
+                if (old != null) {
+                    // 同名分类沿用 id，但归档状态/颜色/排序以备份为准（导入旧备份能把删掉的分类恢复回来）
+                    categoryDao.updateMeta(old.id, c.colorHex, c.sortOrder, c.archived)
+                    nameToId[c.name] = old.id
+                } else {
+                    nameToId[c.name] = categoryDao.insert(
+                        Category(name = c.name, colorHex = c.colorHex, sortOrder = c.sortOrder, archived = c.archived)
+                    )
+                }
             }
             val fallback = nameToId.values.firstOrNull()
                 ?: categoryDao.insert(Category(name = "学习", colorHex = "#89B4FA", sortOrder = 0))

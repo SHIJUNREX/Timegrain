@@ -50,6 +50,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.timegrain.data.CalendarInfo
 import com.timegrain.data.Category
 import com.timegrain.data.HourEnergy
@@ -89,6 +91,8 @@ fun StatsScreen() {
     var sleepList by remember { mutableStateOf<List<SleepRecord>>(emptyList()) }
     var hourEnergy by remember { mutableStateOf<List<HourEnergy>>(emptyList()) }
     var showEnergySummary by remember { mutableStateOf(Prefs.energySummaryEnabled(context)) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+    var resumedOnce by remember { mutableStateOf(false) }
     val monthLabel = remember {
         val c = java.util.Calendar.getInstance()
         "${c.get(java.util.Calendar.YEAR)} 年 ${c.get(java.util.Calendar.MONTH) + 1} 月"
@@ -102,8 +106,13 @@ fun StatsScreen() {
         )
     }
 
+    // 回前台自动刷新：停留在统计页时后台结算了计时，数据也能跟上
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (resumedOnce) reloadKey++ else resumedOnce = true
+    }
+
     // 先出汇总卡片，图表数据稍后算
-    LaunchedEffect(Unit) {
+    LaunchedEffect(reloadKey) {
         today = repo.todayTotal()
         week = repo.weekTotal()
         month = repo.monthTotal()
@@ -113,7 +122,7 @@ fun StatsScreen() {
             .mapValues { e -> e.value.sumOf { it.durationMillis } }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(reloadKey) {
         kotlinx.coroutines.delay(120)
         heat = repo.yearHeat()
         yearTotal = heat.values.sum()

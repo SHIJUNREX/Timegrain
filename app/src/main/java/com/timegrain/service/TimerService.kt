@@ -65,12 +65,13 @@ class TimerService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        val nowMs = System.currentTimeMillis()
         startForeground(
             ID_TIMER,
             buildTimerNotification(
-                elapsed = (System.currentTimeMillis() - snap.startMillis - snap.pauseAccum).coerceAtLeast(0L),
+                elapsed = (nowMs - snap.startMillis - snap.pauseAccum).coerceAtLeast(0L),
                 paused = snap.paused,
-                pausedFor = 0L
+                pausedFor = if (snap.paused) (nowMs - snap.pausedAt).coerceAtLeast(0L) else 0L
             )
         )
         // 服务重启时把番茄到点闹钟补上（比如 App 被系统杀了之后重新拉起）
@@ -142,7 +143,19 @@ class TimerService : Service() {
                         }
                         updateTimerNotification(s.categoryId, elapsed, paused = false)
                     }
-                    delay(15_000L)
+                    // 根据离下一个事件（番茄到点 / 暂停超时）的剩余时间决定下次检查间隔，
+                    // 最长还是 15 秒，到点/超时更准时，也不增加平时耗电
+                    val nextDelay = if (s.paused) {
+                        val timeoutMin = Prefs.pauseTimeout(this@TimerService)
+                        if (timeoutMin > 0) {
+                            val remain = timeoutMin * 60_000L - (now - s.pausedAt)
+                            remain.coerceIn(250L, 15_000L)
+                        } else 15_000L
+                    } else if (s.mode == TimerMode.POMODORO) {
+                        val remain = s.pomoMinutes * 60_000L - (now - s.startMillis - s.pauseAccum)
+                        remain.coerceIn(250L, 15_000L)
+                    } else 15_000L
+                    delay(nextDelay)
                 }
                 stopSelf()
             }

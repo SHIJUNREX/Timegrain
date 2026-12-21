@@ -83,6 +83,7 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
     var categories by remember { mutableStateOf<List<Category>>(emptyList()) }
     var newName by remember { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
+    var addMsg by remember { mutableStateOf("") }
     var crashCount by remember { mutableIntStateOf(0) }
     var copied by remember { mutableStateOf(false) }
     var usageBrief by remember { mutableStateOf("") }
@@ -415,7 +416,10 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                     ) {
                         BasicTextField(
                             value = newName,
-                            onValueChange = { newName = it.take(6) },
+                            onValueChange = {
+                                newName = it.take(6)
+                                if (addMsg.isNotEmpty()) addMsg = ""
+                            },
                             textStyle = TextStyle(color = Ink.Text, fontSize = 13.sp),
                             singleLine = true,
                             decorationBox = { inner ->
@@ -433,9 +437,14 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                             adding = true
                             scope.launch {
                                 try {
-                                    repo.addCategory(name, randomColorHex())
-                                    newName = ""
-                                    reloadKey++
+                                    val id = repo.addCategory(name, randomColorHex())
+                                    if (id < 0L) {
+                                        addMsg = "这个分类名已经有了"
+                                    } else {
+                                        addMsg = ""
+                                        newName = ""
+                                        reloadKey++
+                                    }
                                 } finally {
                                     adding = false
                                 }
@@ -451,6 +460,10 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                             Text("添加", color = Color(0xFF1E1E2E), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
+                }
+                if (addMsg.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(addMsg, fontSize = 11.sp, color = Ink.Red)
                 }
             }
 
@@ -591,6 +604,17 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                         runCatching { Backup.importJson(context, text) }
                             .onSuccess { backupMsg = it }
                             .onFailure { backupMsg = "导入失败：${it.message}" }
+                        // 导入可能改了设置，把这些界面状态同步成最新值
+                        defaultMode = Prefs.defaultMode(context)
+                        dailyGoal = Prefs.dailyGoal(context)
+                        pomoMinutes = Prefs.pomoMinutes(context)
+                        breakMinutes = Prefs.breakMinutes(context)
+                        pauseTimeout = Prefs.pauseTimeout(context)
+                        annualEnabled = Prefs.annualGoalEnabled(context)
+                        annualGoalHours = Prefs.annualGoal(context)
+                        endCapture = Prefs.endCaptureEnabled(context)
+                        energySummary = Prefs.energySummaryEnabled(context)
+                        onThemeChange(Prefs.themeMode(context))
                         reloadKey++
                     }
                 }
