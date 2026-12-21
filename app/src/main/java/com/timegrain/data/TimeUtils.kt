@@ -120,6 +120,7 @@ object Prefs {
     private const val KEY_SLEEP_START = "sleep_started_at"
     private const val KEY_SLEEP_GOAL = "sleep_goal_minutes"
     private const val KEY_SLEEP_QUALITY_PROMPT = "sleep_quality_prompt"
+    private const val KEY_SLEEP_GOAL_TIP = "sleep_goal_tip_seen"
 
     const val THEME_SYSTEM = 0
     const val THEME_DARK = 1
@@ -233,5 +234,11 @@ object Prefs {
         p(context).getBoolean(KEY_SLEEP_QUALITY_PROMPT, true)
     fun setSleepQualityPromptEnabled(context: Context, v: Boolean) {
         p(context).edit().putBoolean(KEY_SLEEP_QUALITY_PROMPT, v).apply()
+    }
+
+    /** 睡眠目标入口的首次引导提示是否已经看过（看过就不再显示） */
+    fun sleepGoalTipSeen(context: Context): Boolean = p(context).getBoolean(KEY_SLEEP_GOAL_TIP, false)
+    fun setSleepGoalTipSeen(context: Context, v: Boolean) {
+        p(context).edit().putBoolean(KEY_SLEEP_GOAL_TIP, v).apply()
     }
 }

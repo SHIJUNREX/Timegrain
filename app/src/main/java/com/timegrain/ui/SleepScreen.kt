@@ -95,6 +95,16 @@ fun SleepScreen(
     var editing by remember { mutableStateOf<SleepRecord?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     var showGoal by remember { mutableStateOf(false) }
+    // 睡眠目标的首次引导：没看过时在分析卡里显示一条提示，点开目标弹窗后就不再出现
+    var showGoalTip by remember { mutableStateOf(!Prefs.sleepGoalTipSeen(context)) }
+
+    fun openGoal() {
+        showGoal = true
+        if (showGoalTip) {
+            showGoalTip = false
+            Prefs.setSleepGoalTipSeen(context, true)
+        }
+    }
 
     LaunchedEffect(refreshKey, reload) {
         sleepStart = Prefs.sleepStartedAt(context)
@@ -144,7 +154,9 @@ fun SleepScreen(
                 rangeDays = rangeDays,
                 onRangeChange = { rangeDays = it },
                 goalMinutes = goalMinutes,
-                onGoalClick = { showGoal = true }
+                showGoalTip = showGoalTip,
+                onGoalClick = { openGoal() },
+                onGoalTipClick = { openGoal() }
             )
 
             Spacer(Modifier.height(12.dp))
@@ -291,7 +303,9 @@ private fun SleepAnalysisCard(
     rangeDays: Int,
     onRangeChange: (Int) -> Unit,
     goalMinutes: Int,
-    onGoalClick: () -> Unit
+    showGoalTip: Boolean,
+    onGoalClick: () -> Unit,
+    onGoalTipClick: () -> Unit
 ) {
     val result = remember(records, rangeDays, goalMinutes) {
         SleepAnalysis.analyze(records, rangeDays, goalMinutes)
@@ -304,8 +318,32 @@ private fun SleepAnalysisCard(
             Spacer(Modifier.width(8.dp))
             RangeChip("近 30 天", rangeDays == 30) { onRangeChange(30) }
             Spacer(Modifier.weight(1f))
-            // 目标入口：和范围切换同一行，睡眠色胶囊，一眼看得出能点
-            GoalChip(goalMinutes, onGoalClick)
+            // 改目标是一个动作按钮，不再和数值标签混在一起
+            GoalChip(onGoalClick)
+        }
+        if (showGoalTip) {
+            Spacer(Modifier.height(8.dp))
+            // 首次引导：第一次用睡眠分析时提示一次，点开目标弹窗后就不再出现
+            BouncyClickable(onClick = onGoalTipClick) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Ink.Sleep.copy(alpha = 0.12f))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "达标线现在是 ${sleepGoalLabel(goalMinutes)}，想改？点这里",
+                        fontSize = 11.sp,
+                        color = Ink.Sleep,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("调整 ›", fontSize = 11.sp, color = Ink.Sleep, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
         if (result == null) {
             Spacer(Modifier.height(12.dp))
@@ -330,20 +368,27 @@ private fun SleepAnalysisCard(
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                // 达标这块也做成可点的：带 › 提示，点开同一个目标弹窗
+                // 达标 + 当前目标：整块可点，带 › 提示，点开同一个目标弹窗
                 BouncyClickable(onClick = onGoalClick) {
-                    Row(
-                        Modifier.padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+                        horizontalAlignment = Alignment.End
                     ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "达标 ${st.goalNights}/${st.nights} 晚",
+                                fontSize = 13.sp,
+                                color = Ink.Sleep,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(Modifier.width(3.dp))
+                            Text("›", fontSize = 18.sp, color = Ink.Sleep.copy(alpha = 0.85f))
+                        }
                         Text(
-                            "达标 ${st.goalNights}/${st.nights} 晚",
-                            fontSize = 13.sp,
-                            color = Ink.Sleep,
-                            fontWeight = FontWeight.SemiBold
+                            "目标 ${sleepGoalLabel(goalMinutes)}",
+                            fontSize = 10.sp,
+                            color = Ink.TextDim
                         )
-                        Spacer(Modifier.width(3.dp))
-                        Text("›", fontSize = 18.sp, color = Ink.Sleep.copy(alpha = 0.85f))
                     }
                 }
             }
@@ -411,31 +456,25 @@ private fun RangeChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 睡眠目标入口：44dp 高的睡眠色胶囊，比普通小字显眼、好按 */
+/** 修改睡眠目标的按钮：实底睡眠色 + 动作文字，一眼看出这是可以按的 */
 @Composable
-private fun GoalChip(goalMinutes: Int, onClick: () -> Unit) {
+private fun GoalChip(onClick: () -> Unit) {
     BouncyClickable(onClick = onClick) {
         Row(
             Modifier
-                .height(44.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Ink.Sleep.copy(alpha = 0.18f))
-                .border(1.dp, Ink.Sleep.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                .height(40.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Ink.Sleep)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "目标 ${sleepGoalLabel(goalMinutes)}",
-                fontSize = 12.sp,
-                color = Ink.Sleep,
-                fontWeight = FontWeight.SemiBold
-            )
+            Text("✎", fontSize = 12.sp, color = Color.White)
             Spacer(Modifier.width(5.dp))
             Text(
-                "· 改",
+                "调整目标",
                 fontSize = 12.sp,
-                color = Ink.Sleep.copy(alpha = 0.80f),
-                fontWeight = FontWeight.Medium
+                color = Color.White,
+                fontWeight = FontWeight.SemiBold
             )
         }
     }
