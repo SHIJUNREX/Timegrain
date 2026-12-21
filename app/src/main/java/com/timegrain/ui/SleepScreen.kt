@@ -1,6 +1,7 @@
 package com.timegrain.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -303,13 +304,8 @@ private fun SleepAnalysisCard(
             Spacer(Modifier.width(8.dp))
             RangeChip("近 30 天", rangeDays == 30) { onRangeChange(30) }
             Spacer(Modifier.weight(1f))
-            BouncyClickable(onClick = onGoalClick) {
-                Text(
-                    "目标 ${sleepGoalLabel(goalMinutes)} ✎",
-                    fontSize = 11.sp,
-                    color = Ink.TextSub
-                )
-            }
+            // 目标入口：和范围切换同一行，睡眠色胶囊，一眼看得出能点
+            GoalChip(goalMinutes, onGoalClick)
         }
         if (result == null) {
             Spacer(Modifier.height(12.dp))
@@ -334,14 +330,22 @@ private fun SleepAnalysisCard(
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    "达标 ${st.goalNights}/${st.nights} 晚",
-                    fontSize = 12.sp,
-                    color = Ink.Sleep,
-                    fontWeight = FontWeight.Medium
-                )
-                Spacer(Modifier.height(2.dp))
-                Text("目标 ${sleepGoalLabel(goalMinutes)}", fontSize = 10.sp, color = Ink.TextDim)
+                // 达标这块也做成可点的：带 › 提示，点开同一个目标弹窗
+                BouncyClickable(onClick = onGoalClick) {
+                    Row(
+                        Modifier.padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "达标 ${st.goalNights}/${st.nights} 晚",
+                            fontSize = 13.sp,
+                            color = Ink.Sleep,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text("›", fontSize = 18.sp, color = Ink.Sleep.copy(alpha = 0.85f))
+                    }
+                }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -402,6 +406,36 @@ private fun RangeChip(label: String, selected: Boolean, onClick: () -> Unit) {
                 color = if (selected) Color.White else Ink.TextSub,
                 fontSize = 11.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+            )
+        }
+    }
+}
+
+/** 睡眠目标入口：44dp 高的睡眠色胶囊，比普通小字显眼、好按 */
+@Composable
+private fun GoalChip(goalMinutes: Int, onClick: () -> Unit) {
+    BouncyClickable(onClick = onClick) {
+        Row(
+            Modifier
+                .height(44.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Ink.Sleep.copy(alpha = 0.18f))
+                .border(1.dp, Ink.Sleep.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "目标 ${sleepGoalLabel(goalMinutes)}",
+                fontSize = 12.sp,
+                color = Ink.Sleep,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                "· 改",
+                fontSize = 12.sp,
+                color = Ink.Sleep.copy(alpha = 0.80f),
+                fontWeight = FontWeight.Medium
             )
         }
     }
@@ -1221,7 +1255,18 @@ fun SleepGoalDialog(current: Int, onDismiss: () -> Unit, onSaved: (Int) -> Unit)
             Text("每晚睡够多久算达标？", fontSize = 17.sp, color = Ink.Text, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text("只影响睡眠分析和周报里的达标统计。", fontSize = 11.sp, color = Ink.TextSub)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("当前目标", fontSize = 11.sp, color = Ink.TextSub)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    sleepGoalLabel(current),
+                    fontSize = 13.sp,
+                    color = Ink.Sleep,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Spacer(Modifier.height(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 options.chunked(3).forEach { rowValues ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1236,6 +1281,8 @@ fun SleepGoalDialog(current: Int, onDismiss: () -> Unit, onSaved: (Int) -> Unit)
                     }
                 }
             }
+            Spacer(Modifier.height(8.dp))
+            Text("点一下即刻生效，达标晚数和柱状图颜色会跟着变", fontSize = 10.sp, color = Ink.TextDim)
             Spacer(Modifier.height(10.dp))
             BouncyClickable(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                 Box(
