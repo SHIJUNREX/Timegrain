@@ -166,13 +166,15 @@ class TimeRepository private constructor(context: Context) {
     /** 成就统计：SQL 聚合，不把每条记录都建成对象 */
     suspend fun achievementStats(): AchievementStats {
         val sleeps = runCatching { sleepDao.allRecords() }.getOrDefault(emptyList())
+        // 两个睡眠连续天数一次算完，少做一遍分组排序
+        val (sleepStreak, earlySleepStreak) = SleepAnalysis.streaks(sleeps)
         return AchievementStats(
             totalMillis = sessionDao.totalMillis(),
             streak = streakFromDays(recentDays()),
             maxDayMillis = sessionDao.maxDayMillis(),
             sessionCount = sessionDao.totalCount(),
-            sleepStreak = SleepAnalysis.sleepStreak(sleeps),
-            earlySleepStreak = SleepAnalysis.earlySleepStreak(sleeps)
+            sleepStreak = sleepStreak,
+            earlySleepStreak = earlySleepStreak
         )
     }
 

@@ -307,8 +307,10 @@ private fun SleepAnalysisCard(
     onGoalClick: () -> Unit,
     onGoalTipClick: () -> Unit
 ) {
-    val result = remember(records, rangeDays, goalMinutes) {
-        SleepAnalysis.analyze(records, rangeDays, goalMinutes)
+    // 先把 records 归并成每一晚（remember 住）；切范围/改目标时不用重新分组排序
+    val allNights = remember(records) { SleepAnalysis.nights(records) }
+    val result = remember(allNights, rangeDays, goalMinutes) {
+        SleepAnalysis.analyzeNights(allNights, rangeDays, goalMinutes)
     }
     GlassCard(Modifier.fillMaxWidth()) {
         SectionTitle("睡眠分析")
@@ -498,6 +500,10 @@ private fun dayShort(millis: Long): String {
     return "${cal.get(Calendar.MONTH) + 1}/${cal.get(Calendar.DAY_OF_MONTH)}"
 }
 
+/** 时段图的分钟数：18:00 之前算次日 */
+private fun bandMinute(minuteOfDay: Int): Int =
+    if (minuteOfDay < 18 * 60) minuteOfDay + 1440 else minuteOfDay
+
 /** 7 天视图：每晚一条横条，横轴 21:00 → 次日 12:00，一眼看出作息漂没漂 */
 @Composable
 private fun SleepBandChart(nights: List<SleepAnalysis.Night>) {
@@ -507,8 +513,9 @@ private fun SleepBandChart(nights: List<SleepAnalysis.Night>) {
         Text("睡眠时段（${nights.size} 晚）", fontSize = 10.sp, color = Ink.TextDim)
         Spacer(Modifier.height(6.dp))
         nights.sortedByDescending { it.dayStart }.forEach { n ->
-            val bed = SleepAnalysis.minuteOfDay(n.bedMillis).let { if (it < axisStart) it + 1440 else it }
-            val wake = SleepAnalysis.minuteOfDay(n.wakeMillis).let { if (it < axisStart) it + 1440 else it }
+            // 18:00 之前算次日：这样 20:xx 就早睡的日子不会因为「< 21:00」被错当成凌晨
+            val bed = bandMinute(SleepAnalysis.minuteOfDay(n.bedMillis))
+            val wake = bandMinute(SleepAnalysis.minuteOfDay(n.wakeMillis))
             val x0 = ((bed - axisStart).toFloat() / axisSpan).coerceIn(0f, 1f)
             val x1 = ((wake - axisStart).toFloat() / axisSpan).coerceIn(0f, 1f)
             Row(
@@ -1074,9 +1081,17 @@ fun SleepEditDialog(existing: SleepRecord?, onDismiss: () -> Unit, onSaved: () -
         cal.timeInMillis
     }
 
-    // 新补记默认「昨晚 23:00 睡、今早 07:00 起」，更贴合补记过去夜晚的场景
+    val restOptions = remember { listOf(0, 5, 10, 15, 20, 30, 45, 60) }
+    val initRest = remember {
+        val m = ((existing?.restMillis ?: 0L) / 60_000L).toInt()
+        if (m in restOptions) m else 0
+    }
+    // 弹窗里填的是「上床时间」；实际入睡 = 上床 + 躺床时长（存进 bedMillis）
+    // 编辑旧记录时先把躺床时长扣回来，否则保存一次就多算一次躺床
     val initBed = remember {
-        existing?.let { SleepAnalysis.minuteOfDay(it.bedMillis) } ?: (23 * 60)
+        existing?.let {
+            SleepAnalysis.minuteOfDay(if (initRest > 0) it.bedMillis - it.restMillis else it.bedMillis)
+        } ?: (23 * 60)
     }
     var bedHour by remember { mutableIntStateOf(initBed / 60) }
     var bedMinute by remember { mutableIntStateOf(initBed % 60) }
@@ -1085,12 +1100,7 @@ fun SleepEditDialog(existing: SleepRecord?, onDismiss: () -> Unit, onSaved: () -
     }
     var wakeHour by remember { mutableIntStateOf(initWake / 60) }
     var wakeMinute by remember { mutableIntStateOf(initWake % 60) }
-
-    val restOptions = remember { listOf(0, 5, 10, 15, 20, 30, 45, 60) }
-    var rest by remember {
-        val m = ((existing?.restMillis ?: 0L) / 60_000L).toInt()
-        mutableIntStateOf(if (m in restOptions) m else 0)
-    }
+    var rest by remember { mutableIntStateOf(initRest) }
     var quality by remember { mutableIntStateOf(existing?.quality ?: 0) }
     var saving by remember { mutableStateOf(false) }
 
@@ -1159,7 +1169,7 @@ fun SleepEditDialog(existing: SleepRecord?, onDismiss: () -> Unit, onSaved: () -
                 Spacer(Modifier.height(10.dp))
 
                 // 入睡时间
-                Text("入睡时间（前一晚）", fontSize = 11.sp, color = Ink.TextSub)
+                Text("上床时间（前一晚）", fontSize = 11.sp, color = Ink.TextSub)
                 Spacer(Modifier.height(2.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.weight(1f)) {

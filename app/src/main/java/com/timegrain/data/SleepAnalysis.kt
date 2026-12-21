@@ -67,8 +67,18 @@ object SleepAnalysis {
         rangeDays: Int,
         goalMinutes: Int,
         now: Long = System.currentTimeMillis()
+    ): Result? = analyzeNights(nights(records), rangeDays, goalMinutes, now)
+
+    /**
+     * 用已经按夜归并好的列表算分析。
+     * 页面可以把 nights(records) remember 住，切近7天/30天或改目标时不用重新分组排序。
+     */
+    fun analyzeNights(
+        all: List<Night>,
+        rangeDays: Int,
+        goalMinutes: Int,
+        now: Long = System.currentTimeMillis()
     ): Result? {
-        val all = nights(records)
         if (all.isEmpty()) return null
         val today = startOfDay(now)
         val from = minusDays(today, rangeDays - 1)
@@ -101,22 +111,30 @@ object SleepAnalysis {
         )
     }
 
-    /** 连续有睡眠记录的夜晚数（今天还没记就从昨晚算起，不断签） */
-    fun sleepStreak(records: List<SleepRecord>, now: Long = System.currentTimeMillis()): Int {
-        if (records.isEmpty()) return 0
-        val days = nights(records).map { it.dayStart }.toHashSet()
-        return streakOfDays(days, startOfDay(now))
+    /**
+     * 一次归并同时算「连续记录」「连续早睡」两个天数，给成就统计用；
+     * 分开调 sleepStreak + earlySleepStreak 会把整晚记录分组排序两遍。
+     */
+    fun streaks(records: List<SleepRecord>, now: Long = System.currentTimeMillis()): Pair<Int, Int> {
+        if (records.isEmpty()) return 0 to 0
+        val all = nights(records)
+        val today = startOfDay(now)
+        val recorded = HashSet<Long>(all.size)
+        val early = HashSet<Long>()
+        for (n in all) {
+            recorded.add(n.dayStart)
+            if (isEarly(n.bedMillis)) early.add(n.dayStart)
+        }
+        return streakOfDays(recorded, today) to streakOfDays(early, today)
     }
 
+    /** 连续有睡眠记录的夜晚数（今天还没记就从昨晚算起，不断签） */
+    fun sleepStreak(records: List<SleepRecord>, now: Long = System.currentTimeMillis()): Int =
+        streaks(records, now).first
+
     /** 连续早睡的夜晚数 */
-    fun earlySleepStreak(records: List<SleepRecord>, now: Long = System.currentTimeMillis()): Int {
-        if (records.isEmpty()) return 0
-        val days = nights(records)
-            .filter { isEarly(it.bedMillis) }
-            .map { it.dayStart }
-            .toHashSet()
-        return streakOfDays(days, startOfDay(now))
-    }
+    fun earlySleepStreak(records: List<SleepRecord>, now: Long = System.currentTimeMillis()): Int =
+        streaks(records, now).second
 
     fun isEarly(bedMillis: Long): Boolean {
         val m = minuteOfDay(bedMillis)
