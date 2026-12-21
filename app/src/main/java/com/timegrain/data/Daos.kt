@@ -17,6 +17,14 @@ interface CategoryDao {
 
     @Insert
     suspend fun insert(c: Category): Long
+
+    /** 软删除：归档后不再出现在可选分类里，但历史记录还能按 id 找到它 */
+    @Query("UPDATE categories SET archived = 1 WHERE id = :id")
+    suspend fun archiveById(id: Long)
+
+    /** 未归档分类数量（至少保留一个） */
+    @Query("SELECT COUNT(*) FROM categories WHERE archived = 0")
+    suspend fun activeCount(): Int
 }
 
 @Dao
@@ -36,6 +44,9 @@ interface SessionDao {
 
     @Query("DELETE FROM sessions WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("SELECT COUNT(*) FROM sessions WHERE categoryId = :id")
+    suspend fun countByCategory(id: Long): Int
 
     /** 成就统计走 SQL 聚合，不把每条记录都变成对象 */
     @Query("SELECT COALESCE(SUM(durationMillis), 0) FROM sessions")

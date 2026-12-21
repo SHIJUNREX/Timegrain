@@ -107,7 +107,7 @@ fun StatsScreen() {
         today = repo.todayTotal()
         week = repo.weekTotal()
         month = repo.monthTotal()
-        categories = repo.categories()
+        categories = repo.categoriesForHistory()
         todaySessions = repo.todaySessions()
         byCat = todaySessions.groupBy { it.categoryId }
             .mapValues { e -> e.value.sumOf { it.durationMillis } }

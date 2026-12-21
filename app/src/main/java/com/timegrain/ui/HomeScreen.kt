@@ -78,6 +78,8 @@ fun HomeScreen() {
     val scope = rememberCoroutineScope()
 
     var categories by remember { mutableStateOf<List<Category>>(emptyList()) }
+    // 含已归档分类，只用来显示正在计时那条记录的分类名
+    var historyCategories by remember { mutableStateOf<List<Category>>(emptyList()) }
     var running by remember { mutableStateOf<TimerSnapshot?>(null) }
     var todayTotal by remember { mutableLongStateOf(0L) }
     var streak by remember { mutableIntStateOf(0) }
@@ -124,6 +126,7 @@ fun HomeScreen() {
     LaunchedEffect(Unit) {
         repo.ensureDefaults()
         categories = repo.categories()
+        historyCategories = repo.categoriesForHistory()
         if (selectedCat == 0L) selectedCat = categories.firstOrNull()?.id ?: 0L
         running = TimerState.snapshot(context)
         // 进程被杀过的话服务也跟着没了，这里把服务拉回来：
@@ -153,7 +156,8 @@ fun HomeScreen() {
         }
     }
 
-    val runningCat = categories.find { it.id == running?.categoryId }
+    val runningCat = historyCategories.find { it.id == running?.categoryId }
+        ?: categories.find { it.id == running?.categoryId }
 
     // 从后台切回来时补一次：服务可能在后台结算了计时并攒下待提示的成就
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {

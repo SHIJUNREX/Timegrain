@@ -34,11 +34,29 @@ class TimeRepository private constructor(context: Context) {
     suspend fun categories(): List<Category> = categoryDao.all()
 
     suspend fun addCategory(name: String, colorHex: String): Long {
-        val list = categoryDao.all()
+        // sortOrder 要把已归档的也算上，避免和旧分类的排序值撞车
+        val maxOrder = categoryDao.allIncludingArchived().maxOfOrNull { it.sortOrder } ?: -1
         return categoryDao.insert(
-            Category(name = name, colorHex = colorHex, sortOrder = list.size)
+            Category(name = name, colorHex = colorHex, sortOrder = maxOrder + 1)
         )
     }
+
+    /**
+     * 删除分类 = 归档：从首页分类选择和设置列表里消失，
+     * 但历史记录、统计、周报和备份仍保留原分类信息。
+     * 至少保留一个分类，只剩最后一个时返回 false 不删。
+     */
+    suspend fun deleteCategory(id: Long): Boolean {
+        if (categoryDao.activeCount() <= 1) return false
+        categoryDao.archiveById(id)
+        invalidateStatsCache()
+        return true
+    }
+
+    suspend fun categorySessionCount(id: Long): Int = sessionDao.countByCategory(id)
+
+    /** 含已归档分类：历史记录/统计/周报显示分类名用 */
+    suspend fun categoriesForHistory(): List<Category> = categoryDao.allIncludingArchived()
 
     suspend fun addSession(
         categoryId: Long,
@@ -176,7 +194,7 @@ class TimeRepository private constructor(context: Context) {
         val catTotals = thisWeek.groupBy { it.categoryId }
             .mapValues { e -> e.value.sumOf { it.durationMillis } }
         val topCat = catTotals.maxByOrNull { it.value }
-        val catName = topCat?.let { e -> categories().find { it.id == e.key }?.name } ?: "—"
+        val catName = topCat?.let { e -> categoriesForHistory().find { it.id == e.key }?.name } ?: "—"
         val catMillis = topCat?.value ?: 0L
 
         return WeeklyReport(
@@ -256,11 +274,11 @@ class TimeRepository private constructor(context: Context) {
         db.withTransaction {
             sessionDao.clearAll()
             sleepDao.clearAll()
-            val existing = categoryDao.all().associateBy { it.name }
+            val existing = categoryDao.allIncludingArchived().associateBy { it.name }
             val nameToId = HashMap<String, Long>()
             categories.forEach { c ->
                 nameToId[c.name] = existing[c.name]?.id ?: categoryDao.insert(
-                    Category(name = c.name, colorHex = c.colorHex, sortOrder = c.sortOrder)
+                    Category(name = c.name, colorHex = c.colorHex, sortOrder = c.sortOrder, archived = c.archived)
                 )
             }
             val fallback = nameToId.values.firstOrNull()

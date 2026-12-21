@@ -67,7 +67,7 @@ fun RecordsScreen() {
     var reloadKey by remember { mutableStateOf(0) }
 
     LaunchedEffect(reloadKey) {
-        categories = repo.categories()
+        categories = repo.categoriesForHistory()
         weekTotal = repo.weekTotal()
         monthTotal = repo.monthTotal()
         records = repo.recentSessions(TimeUtils.startOfYear(), 200)

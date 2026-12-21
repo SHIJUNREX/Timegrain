@@ -131,6 +131,9 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
     var wheel by remember { mutableStateOf<WheelConfig?>(null) }
     var showAchievements by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
+    // 删除分类的确认弹窗
+    var pendingDeleteCat by remember { mutableStateOf<Category?>(null) }
+    var deleteCatRecordCount by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(reloadKey) {
         categories = repo.categories()
@@ -387,7 +390,18 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                                 .background(parseColor(cat.colorHex))
                         )
                         Spacer(Modifier.width(10.dp))
-                        Text(cat.name, fontSize = 14.sp, color = Ink.Text)
+                        Text(cat.name, fontSize = 14.sp, color = Ink.Text, modifier = Modifier.weight(1f))
+                        // 至少留一个分类；只剩一个时不给删
+                        if (categories.size > 1) {
+                            BouncyClickable(onClick = {
+                                scope.launch {
+                                    deleteCatRecordCount = repo.categorySessionCount(cat.id)
+                                    pendingDeleteCat = cat
+                                }
+                            }) {
+                                Text("删除", fontSize = 11.sp, color = Ink.TextDim)
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -582,6 +596,20 @@ fun SettingsScreen(themeMode: Int, onThemeChange: (Int) -> Unit) {
                 }
             )
         }
+        pendingDeleteCat?.let { cat ->
+            DeleteCategoryConfirm(
+                name = cat.name,
+                count = deleteCatRecordCount,
+                onCancel = { pendingDeleteCat = null },
+                onConfirm = {
+                    pendingDeleteCat = null
+                    scope.launch {
+                        repo.deleteCategory(cat.id)
+                        reloadKey++
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -739,4 +767,57 @@ private fun ImportConfirm(onCancel: () -> Unit, onConfirm: () -> Unit) {
 private fun randomColorHex(): String {
     val colors = listOf("#89B4FA", "#CBA6F7", "#A6E3A1", "#FAB387", "#F38BA8", "#F9E2AF", "#74C7EC")
     return colors.random()
+}
+
+/** 删除分类确认：历史记录保留，只是分类不再可选 */
+@Composable
+private fun DeleteCategoryConfirm(
+    name: String,
+    count: Int,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    Dialog(onDismissRequest = onCancel) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            Text("删除分类「$name」？", fontSize = 17.sp, color = Ink.Text, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (count > 0) {
+                    "这个分类下有 $count 条记录。删除后不再出现在分类选择里，历史记录会保留，仍按原分类显示。"
+                } else {
+                    "删除后不再出现在分类选择里。"
+                },
+                fontSize = 12.sp,
+                color = Ink.TextSub
+            )
+            Spacer(Modifier.height(16.dp))
+            Row {
+                BouncyClickable(onClick = onCancel, modifier = Modifier.weight(1f)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Ink.CardHi)
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("取消", color = Ink.TextSub, fontSize = 13.sp)
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                BouncyClickable(onClick = onConfirm, modifier = Modifier.weight(1f)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Ink.Red)
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("删除", color = Color(0xFF1E1E2E), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
 }
