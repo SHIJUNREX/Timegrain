@@ -318,7 +318,14 @@ private fun SleepAnalysisCard(
             Spacer(Modifier.width(8.dp))
             RangeChip("近 30 天", rangeDays == 30) { onRangeChange(30) }
             Spacer(Modifier.weight(1f))
-            // 改目标是一个动作按钮，不再和数值标签混在一起
+            // 目标值单独显示，改目标是旁边一个独立的小按钮
+            Text(
+                "目标 ${sleepGoalLabel(goalMinutes)}",
+                fontSize = 12.sp,
+                color = Ink.Sleep,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.width(8.dp))
             GoalChip(onGoalClick)
         }
         if (showGoalTip) {
@@ -341,7 +348,7 @@ private fun SleepAnalysisCard(
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("调整 ›", fontSize = 11.sp, color = Ink.Sleep, fontWeight = FontWeight.SemiBold)
+                    Text("去改 ›", fontSize = 11.sp, color = Ink.Sleep, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -384,11 +391,6 @@ private fun SleepAnalysisCard(
                             Spacer(Modifier.width(3.dp))
                             Text("›", fontSize = 18.sp, color = Ink.Sleep.copy(alpha = 0.85f))
                         }
-                        Text(
-                            "目标 ${sleepGoalLabel(goalMinutes)}",
-                            fontSize = 10.sp,
-                            color = Ink.TextDim
-                        )
                     }
                 }
             }
@@ -456,24 +458,23 @@ private fun RangeChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 修改睡眠目标的按钮：实底睡眠色 + 动作文字，一眼看出这是可以按的 */
+/** 单独的小「调整」按钮：目标值在它左边显示，按钮只管动作 */
 @Composable
 private fun GoalChip(onClick: () -> Unit) {
     BouncyClickable(onClick = onClick) {
         Row(
             Modifier
-                .height(40.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Ink.Sleep)
-                .padding(horizontal = 14.dp),
+                .height(30.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(Ink.Sleep.copy(alpha = 0.16f))
+                .border(1.dp, Ink.Sleep.copy(alpha = 0.35f), RoundedCornerShape(15.dp))
+                .padding(horizontal = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("✎", fontSize = 12.sp, color = Color.White)
-            Spacer(Modifier.width(5.dp))
             Text(
-                "调整目标",
-                fontSize = 12.sp,
-                color = Color.White,
+                "调整",
+                fontSize = 11.sp,
+                color = Ink.Sleep,
                 fontWeight = FontWeight.SemiBold
             )
         }
